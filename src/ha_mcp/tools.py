@@ -117,3 +117,27 @@ def register_tools(
             start_time=start_time,
             entity_id=entity_id,
         )
+
+    @mcp.tool()
+    async def diagnose_automation(
+        entity_id: str,
+        start_time: str,
+    ) -> dict[str, Any]:
+        """
+        Collect diagnostic information about a Home Assistant automation.
+
+        Returns:
+        - current automation state
+        - last triggered time
+        - execution mode
+        - current active executions
+        - state history
+        - logbook entries
+
+        start_time must be ISO 8601, for example:
+        2026-08-07T00:00:00+03:00
+        """
+        return await client.automation_diagnostics(
+            entity_id=entity_id,
+            start_time=start_time,
+        )
