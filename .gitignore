@@ -1,0 +1,9 @@
+.venv/
+config/.env
+__pycache__/
+*.pyc
+logs/
+.pytest_cache/
+.vscode/
+.idea/
+*.log
