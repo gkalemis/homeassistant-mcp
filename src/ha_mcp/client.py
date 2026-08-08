@@ -35,10 +35,7 @@ class HomeAssistantClient:
         http_client: httpx.AsyncClient | None = None,
     ) -> None:
         self.settings = settings
-
-        self._owns_http_client = (
-            http_client is None
-        )
+        self._owns_http_client = http_client is None
 
         self._http_client = (
             http_client
@@ -50,23 +47,15 @@ class HomeAssistantClient:
             )
         )
 
-        self._websocket_ids = (
-            itertools.count(1)
-        )
+        self._websocket_ids = itertools.count(1)
 
     @property
-    def headers(
-        self,
-    ) -> dict[str, str]:
+    def headers(self) -> dict[str, str]:
         """Return REST API authentication headers."""
 
         return {
-            "Authorization": (
-                f"Bearer {self.settings.ha_token}"
-            ),
-            "Content-Type": (
-                "application/json"
-            ),
+            "Authorization": f"Bearer {self.settings.ha_token}",
+            "Content-Type": "application/json",
         }
 
     async def close(self) -> None:
@@ -75,9 +64,7 @@ class HomeAssistantClient:
         if self._owns_http_client:
             await self._http_client.aclose()
 
-    async def __aenter__(
-        self,
-    ) -> "HomeAssistantClient":
+    async def __aenter__(self) -> "HomeAssistantClient":
         return self
 
     async def __aexit__(
@@ -98,51 +85,37 @@ class HomeAssistantClient:
     ) -> Any:
         """Execute an authenticated REST request."""
 
-        url = (
-            f"{self.settings.ha_url}"
-            f"{path}"
-        )
+        url = f"{self.settings.ha_url}{path}"
 
         try:
-            response = (
-                await self._http_client.request(
-                    method,
-                    url,
-                    headers=self.headers,
-                    params=params,
-                    json=payload,
-                )
+            response = await self._http_client.request(
+                method,
+                url,
+                headers=self.headers,
+                params=params,
+                json=payload,
             )
 
         except httpx.TimeoutException as exc:
             raise HomeAssistantConnectionError(
-                "Timed out while communicating "
-                "with Home Assistant"
+                "Timed out while communicating with Home Assistant"
             ) from exc
 
         except httpx.RequestError as exc:
             raise HomeAssistantConnectionError(
-                "Unable to communicate with "
-                "Home Assistant"
+                "Unable to communicate with Home Assistant"
             ) from exc
 
-        if response.status_code in {
-            401,
-            403,
-        }:
-            raise (
-                HomeAssistantAuthenticationError(
-                    "Home Assistant REST "
-                    "authentication failed"
-                )
+        if response.status_code in {401, 403}:
+            raise HomeAssistantAuthenticationError(
+                "Home Assistant REST authentication failed"
             )
 
         try:
             response.raise_for_status()
         except httpx.HTTPStatusError as exc:
             raise HomeAssistantAPIError(
-                "Home Assistant REST API "
-                f"returned HTTP "
+                "Home Assistant REST API returned HTTP "
                 f"{response.status_code}"
             ) from exc
 
@@ -153,8 +126,7 @@ class HomeAssistantClient:
             return response.json()
         except ValueError as exc:
             raise HomeAssistantAPIError(
-                "Home Assistant returned "
-                "invalid JSON"
+                "Home Assistant returned invalid JSON"
             ) from exc
 
     async def get(
@@ -185,62 +157,32 @@ class HomeAssistantClient:
             payload=payload,
         )
 
-    async def api_status(
-        self,
-    ) -> dict[str, Any]:
-        """Return REST API status."""
+    async def api_status(self) -> dict[str, Any]:
+        result = await self.get("/api/")
 
-        result = await self.get(
-            "/api/"
-        )
-
-        if not isinstance(
-            result,
-            dict,
-        ):
+        if not isinstance(result, dict):
             raise HomeAssistantAPIError(
-                "Unexpected Home Assistant "
-                "status response"
+                "Unexpected Home Assistant status response"
             )
 
         return result
 
-    async def config(
-        self,
-    ) -> dict[str, Any]:
-        """Return Home Assistant configuration metadata."""
+    async def config(self) -> dict[str, Any]:
+        result = await self.get("/api/config")
 
-        result = await self.get(
-            "/api/config"
-        )
-
-        if not isinstance(
-            result,
-            dict,
-        ):
+        if not isinstance(result, dict):
             raise HomeAssistantAPIError(
-                "Unexpected Home Assistant "
-                "configuration response"
+                "Unexpected Home Assistant configuration response"
             )
 
         return result
 
-    async def services(
-        self,
-    ) -> list[dict[str, Any]]:
-        """Return registered Home Assistant services."""
+    async def services(self) -> list[dict[str, Any]]:
+        result = await self.get("/api/services")
 
-        result = await self.get(
-            "/api/services"
-        )
-
-        if not isinstance(
-            result,
-            list,
-        ):
+        if not isinstance(result, list):
             raise HomeAssistantAPIError(
-                "Unexpected Home Assistant "
-                "services response"
+                "Unexpected Home Assistant services response"
             )
 
         return result
@@ -250,29 +192,14 @@ class HomeAssistantClient:
         *,
         limit: int | None = 500,
     ) -> list[dict[str, Any]]:
-        """
-        Return current Home Assistant entity states.
-
-        If limit is None, return the complete list.
-        A numeric limit is validated and applied after retrieval.
-        """
-
         if limit is not None:
-            limit = validate_limit(
-                limit
-            )
+            limit = validate_limit(limit)
 
-        result = await self.get(
-            "/api/states"
-        )
+        result = await self.get("/api/states")
 
-        if not isinstance(
-            result,
-            list,
-        ):
+        if not isinstance(result, list):
             raise HomeAssistantAPIError(
-                "Unexpected Home Assistant "
-                "states response"
+                "Unexpected Home Assistant states response"
             )
 
         if limit is None:
@@ -284,25 +211,15 @@ class HomeAssistantClient:
         self,
         entity_id: str,
     ) -> dict[str, Any]:
-        """Return one Home Assistant entity."""
-
-        entity_id = (
-            validate_entity_id(
-                entity_id
-            )
-        )
+        entity_id = validate_entity_id(entity_id)
 
         result = await self.get(
             f"/api/states/{entity_id}"
         )
 
-        if not isinstance(
-            result,
-            dict,
-        ):
+        if not isinstance(result, dict):
             raise HomeAssistantAPIError(
-                "Unexpected Home Assistant "
-                "entity response"
+                "Unexpected Home Assistant entity response"
             )
 
         return result
@@ -316,66 +233,31 @@ class HomeAssistantClient:
         limit: int = 100,
         minimal_response: bool = True,
     ) -> list[Any]:
-        """Return bounded state history for an entity."""
-
-        entity_id = (
-            validate_entity_id(
-                entity_id
-            )
-        )
-
-        start_time = (
-            validate_iso8601(
-                start_time
-            )
-        )
-
-        limit = validate_limit(
-            limit
-        )
+        entity_id = validate_entity_id(entity_id)
+        start_time = validate_iso8601(start_time)
+        limit = validate_limit(limit)
 
         params: dict[str, Any] = {
-            "filter_entity_id": (
-                entity_id
-            ),
+            "filter_entity_id": entity_id,
         }
 
         if end_time is not None:
-            params["end_time"] = (
-                validate_iso8601(
-                    end_time
-                )
-            )
+            params["end_time"] = validate_iso8601(end_time)
 
         if minimal_response:
-            params[
-                "minimal_response"
-            ] = ""
+            params["minimal_response"] = ""
 
         result = await self.get(
-            (
-                "/api/history/period/"
-                f"{start_time}"
-            ),
+            f"/api/history/period/{start_time}",
             params=params,
         )
 
-        if not isinstance(
-            result,
-            list,
-        ):
+        if not isinstance(result, list):
             raise HomeAssistantAPIError(
-                "Unexpected Home Assistant "
-                "history response"
+                "Unexpected Home Assistant history response"
             )
 
-        if (
-            result
-            and isinstance(
-                result[0],
-                list,
-            )
-        ):
+        if result and isinstance(result[0], list):
             return [
                 history[:limit]
                 for history in result
@@ -391,46 +273,25 @@ class HomeAssistantClient:
         end_time: str | None = None,
         limit: int = 100,
     ) -> list[Any]:
-        """Return bounded Home Assistant logbook entries."""
-
-        start_time = (
-            validate_iso8601(
-                start_time
-            )
-        )
-
-        limit = validate_limit(
-            limit
-        )
+        start_time = validate_iso8601(start_time)
+        limit = validate_limit(limit)
 
         params: dict[str, Any] = {}
 
         if entity_id is not None:
-            params["entity"] = (
-                validate_entity_id(
-                    entity_id
-                )
-            )
+            params["entity"] = validate_entity_id(entity_id)
 
         if end_time is not None:
-            params["end_time"] = (
-                validate_iso8601(
-                    end_time
-                )
-            )
+            params["end_time"] = validate_iso8601(end_time)
 
         result = await self.get(
             f"/api/logbook/{start_time}",
             params=params,
         )
 
-        if not isinstance(
-            result,
-            list,
-        ):
+        if not isinstance(result, list):
             raise HomeAssistantAPIError(
-                "Unexpected Home Assistant "
-                "logbook response"
+                "Unexpected Home Assistant logbook response"
             )
 
         return result[:limit]
@@ -443,30 +304,15 @@ class HomeAssistantClient:
         end_time: str | None = None,
         limit: int = 100,
     ) -> dict[str, Any]:
-        """Collect read-only automation diagnostics."""
+        entity_id = validate_entity_id(entity_id)
 
-        entity_id = (
-            validate_entity_id(
-                entity_id
-            )
-        )
-
-        if not entity_id.startswith(
-            "automation."
-        ):
+        if not entity_id.startswith("automation."):
             raise HomeAssistantValidationError(
-                "entity_id must belong to "
-                "the automation domain"
+                "entity_id must belong to the automation domain"
             )
 
-        (
-            entity,
-            history,
-            logbook,
-        ) = await asyncio.gather(
-            self.entity(
-                entity_id
-            ),
+        entity, history, logbook = await asyncio.gather(
+            self.entity(entity_id),
             self.history(
                 entity_id,
                 start_time,
@@ -488,80 +334,44 @@ class HomeAssistantClient:
 
         return {
             "entity": entity,
-            "last_triggered": (
-                attributes.get(
-                    "last_triggered"
-                )
-            ),
-            "mode": (
-                attributes.get(
-                    "mode"
-                )
-            ),
-            "current": (
-                attributes.get(
-                    "current"
-                )
-            ),
+            "last_triggered": attributes.get("last_triggered"),
+            "mode": attributes.get("mode"),
+            "current": attributes.get("current"),
             "history": history,
             "logbook": logbook,
         }
 
-    async def check_configuration(
-        self,
-    ) -> dict[str, Any]:
-        """Run Home Assistant's configuration check."""
-
+    async def check_configuration(self) -> dict[str, Any]:
         result = await self.post(
             "/api/config/core/check_config"
         )
 
-        if not isinstance(
-            result,
-            dict,
-        ):
+        if not isinstance(result, dict):
             raise HomeAssistantAPIError(
-                "Unexpected Home Assistant "
-                "configuration check response"
+                "Unexpected Home Assistant configuration check response"
             )
 
         return result
 
-    def _websocket_url(
-        self,
-    ) -> str:
-        """Build the Home Assistant WebSocket URL."""
+    def _websocket_url(self) -> str:
+        url = self.settings.ha_url.rstrip("/")
 
-        url = (
-            self.settings.ha_url
-            .rstrip("/")
-        )
-
-        if url.startswith(
-            "https://"
-        ):
+        if url.startswith("https://"):
             return (
                 "wss://"
-                + url.removeprefix(
-                    "https://"
-                )
+                + url.removeprefix("https://")
                 + "/api/websocket"
             )
 
-        if url.startswith(
-            "http://"
-        ):
+        if url.startswith("http://"):
             return (
                 "ws://"
-                + url.removeprefix(
-                    "http://"
-                )
+                + url.removeprefix("http://")
                 + "/api/websocket"
             )
 
         raise HomeAssistantConnectionError(
-            "HA_URL must start with "
-            "http:// or https://"
+            "HA_URL must start with http:// or https://"
         )
 
     async def websocket_command(
@@ -570,24 +380,12 @@ class HomeAssistantClient:
         *,
         timeout: float = 15.0,
     ) -> Any:
-        """
-        Execute one authenticated WebSocket command.
-
-        The timeout applies to the entire operation.
-        """
-
-        websocket_url = (
-            self._websocket_url()
-        )
-
-        request_id = next(
-            self._websocket_ids
-        )
+        websocket_url = self._websocket_url()
+        request_id = next(self._websocket_ids)
 
         command_without_id = {
             key: value
-            for key, value
-            in command.items()
+            for key, value in command.items()
             if key != "id"
         }
 
@@ -597,130 +395,79 @@ class HomeAssistantClient:
         }
 
         try:
-            async with asyncio.timeout(
-                timeout
-            ):
-                async with (
-                    websockets.connect(
-                        websocket_url,
-                        open_timeout=timeout,
-                        close_timeout=5,
-                    )
-                    as websocket
-                ):
-                    first_message = (
-                        json.loads(
-                            await websocket.recv()
-                        )
+            async with asyncio.timeout(timeout):
+                async with websockets.connect(
+                    websocket_url,
+                    open_timeout=timeout,
+                    close_timeout=5,
+                ) as websocket:
+                    first_message = json.loads(
+                        await websocket.recv()
                     )
 
                     if (
-                        first_message.get(
-                            "type"
-                        )
+                        first_message.get("type")
                         != "auth_required"
                     ):
                         raise HomeAssistantAPIError(
                             "Unexpected Home Assistant "
-                            "WebSocket authentication "
-                            "response"
+                            "WebSocket authentication response"
                         )
 
                     await websocket.send(
                         json.dumps(
                             {
                                 "type": "auth",
-                                "access_token": (
-                                    self.settings
-                                    .ha_token
-                                ),
+                                "access_token": self.settings.ha_token,
                             }
                         )
                     )
 
-                    auth_response = (
-                        json.loads(
-                            await websocket.recv()
-                        )
+                    auth_response = json.loads(
+                        await websocket.recv()
                     )
 
-                    auth_type = (
-                        auth_response.get(
-                            "type"
-                        )
-                    )
+                    auth_type = auth_response.get("type")
 
-                    if (
-                        auth_type
-                        == "auth_invalid"
-                    ):
-                        raise (
-                            HomeAssistantAuthenticationError(
-                                "Home Assistant WebSocket "
-                                "authentication failed"
-                            )
+                    if auth_type == "auth_invalid":
+                        raise HomeAssistantAuthenticationError(
+                            "Home Assistant WebSocket "
+                            "authentication failed"
                         )
 
-                    if (
-                        auth_type
-                        != "auth_ok"
-                    ):
+                    if auth_type != "auth_ok":
                         raise HomeAssistantAPIError(
                             "Unexpected Home Assistant "
-                            "WebSocket authentication "
-                            "response"
+                            "WebSocket authentication response"
                         )
 
                     await websocket.send(
-                        json.dumps(
-                            request
-                        )
+                        json.dumps(request)
                     )
 
                     while True:
-                        response = (
-                            json.loads(
-                                await websocket.recv()
-                            )
+                        response = json.loads(
+                            await websocket.recv()
                         )
 
-                        if (
-                            response.get(
-                                "id"
-                            )
-                            != request_id
-                        ):
+                        if response.get("id") != request_id:
                             continue
 
-                        response_type = (
-                            response.get(
-                                "type"
-                            )
-                        )
+                        response_type = response.get("type")
 
-                        if (
-                            response_type
-                            == "pong"
-                        ):
+                        if response_type == "pong":
                             return {
                                 "type": "pong",
                                 "id": request_id,
                             }
 
-                        if (
-                            response_type
-                            != "result"
-                        ):
+                        if response_type != "result":
                             continue
 
-                        if not response.get(
-                            "success"
-                        ):
-                            error = (
-                                response.get(
-                                    "error",
-                                    {},
-                                )
+                        if not response.get("success"):
+                            error = response.get(
+                                "error",
+                                {},
                             )
 
                             raise HomeAssistantAPIError(
@@ -730,9 +477,7 @@ class HomeAssistantClient:
                                 f"{error.get('message')}"
                             )
 
-                        return response.get(
-                            "result"
-                        )
+                        return response.get("result")
 
         except TimeoutError as exc:
             raise HomeAssistantConnectionError(
@@ -749,29 +494,20 @@ class HomeAssistantClient:
                 "Home Assistant WebSocket"
             ) from exc
 
-    async def websocket_ping(
-        self,
-    ) -> dict[str, bool]:
-        """Verify authenticated WebSocket connectivity."""
-
+    async def websocket_ping(self) -> dict[str, bool]:
         result = await self.websocket_command(
             {
                 "type": "ping",
             }
         )
 
-        if not isinstance(
-            result,
-            dict,
-        ):
+        if not isinstance(result, dict):
             raise HomeAssistantAPIError(
                 "Unexpected Home Assistant "
                 "WebSocket ping response"
             )
 
-        if result.get(
-            "type"
-        ) != "pong":
+        if result.get("type") != "pong":
             raise HomeAssistantAPIError(
                 "Home Assistant WebSocket "
                 "did not return pong"
@@ -782,3 +518,59 @@ class HomeAssistantClient:
             "authenticated": True,
             "pong": True,
         }
+
+    async def entity_registry_for_display(
+        self,
+    ) -> dict[str, Any]:
+        result = await self.websocket_command(
+            {
+                "type": "config/entity_registry/list_for_display",
+            }
+        )
+
+        if not isinstance(result, dict):
+            raise HomeAssistantAPIError(
+                "Unexpected Home Assistant entity registry response"
+            )
+
+        entities = result.get("entities")
+
+        if not isinstance(entities, list):
+            raise HomeAssistantAPIError(
+                "Home Assistant entity registry response "
+                "does not contain an entity list"
+            )
+
+        return result
+
+    async def device_registry(
+        self,
+    ) -> list[dict[str, Any]]:
+        result = await self.websocket_command(
+            {
+                "type": "config/device_registry/list",
+            }
+        )
+
+        if not isinstance(result, list):
+            raise HomeAssistantAPIError(
+                "Unexpected Home Assistant device registry response"
+            )
+
+        return result
+
+    async def area_registry(
+        self,
+    ) -> list[dict[str, Any]]:
+        result = await self.websocket_command(
+            {
+                "type": "config/area_registry/list",
+            }
+        )
+
+        if not isinstance(result, list):
+            raise HomeAssistantAPIError(
+                "Unexpected Home Assistant area registry response"
+            )
+
+        return result

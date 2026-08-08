@@ -56,6 +56,60 @@ class FakeClient:
 
         return self._states[:limit]
 
+    async def entity_registry_for_display(
+        self,
+    ) -> dict[str, Any]:
+        return {
+            "entity_categories": {},
+            "entities": [
+                {
+                    "ei": "sensor.direct",
+                    "ai": "basement",
+                    "di": "device_1",
+                },
+                {
+                    "ei": "switch.inherited",
+                    "di": "device_2",
+                },
+                {
+                    "ei": "sensor.other",
+                    "di": "device_3",
+                },
+            ],
+        }
+
+    async def device_registry(
+        self,
+    ) -> list[dict[str, Any]]:
+        return [
+            {
+                "id": "device_1",
+                "area_id": "garage",
+            },
+            {
+                "id": "device_2",
+                "area_id": "basement",
+            },
+            {
+                "id": "device_3",
+                "area_id": "garage",
+            },
+        ]
+
+    async def area_registry(
+        self,
+    ) -> list[dict[str, Any]]:
+        return [
+            {
+                "area_id": "basement",
+                "name": "Basement",
+            },
+            {
+                "area_id": "garage",
+                "name": "Garage",
+            },
+        ]
+
 
 @pytest.fixture
 def registered_tools() -> dict[str, Any]:
@@ -82,7 +136,10 @@ async def test_list_entities_filters_before_limit(
     )
 
     assert len(result) == 1
-    assert result[0]["entity_id"] == "switch.after_500"
+    assert (
+        result[0]["entity_id"]
+        == "switch.after_500"
+    )
 
 
 @pytest.mark.asyncio
@@ -96,7 +153,10 @@ async def test_list_automations_filters_before_limit(
     )
 
     assert len(result) == 1
-    assert result[0]["entity_id"] == "automation.after_500"
+    assert (
+        result[0]["entity_id"]
+        == "automation.after_500"
+    )
 
 
 @pytest.mark.asyncio
@@ -110,4 +170,63 @@ async def test_list_scripts_filters_before_limit(
     )
 
     assert len(result) == 1
-    assert result[0]["entity_id"] == "script.after_500"
+    assert (
+        result[0]["entity_id"]
+        == "script.after_500"
+    )
+
+
+@pytest.mark.asyncio
+async def test_find_entities_by_area_direct_and_inherited(
+    registered_tools: dict[str, Any],
+) -> None:
+    result = await registered_tools[
+        "find_entities_by_area"
+    ](
+        area_name="Basement",
+        limit=10,
+    )
+
+    assert result["total_entities"] == 2
+
+    entities = result["entities"]
+
+    assert entities[0]["ei"] == "sensor.direct"
+    assert entities[0]["area_source"] == "entity"
+
+    assert entities[1]["ei"] == "switch.inherited"
+    assert entities[1]["area_source"] == "device"
+
+
+@pytest.mark.asyncio
+async def test_find_entities_by_area_case_insensitive(
+    registered_tools: dict[str, Any],
+) -> None:
+    result = await registered_tools[
+        "find_entities_by_area"
+    ](
+        area_name="basement",
+        limit=10,
+    )
+
+    assert result["area"]["name"] == "Basement"
+
+
+@pytest.mark.asyncio
+async def test_find_entities_by_area_respects_entity_override(
+    registered_tools: dict[str, Any],
+) -> None:
+    result = await registered_tools[
+        "find_entities_by_area"
+    ](
+        area_name="Garage",
+        limit=10,
+    )
+
+    entity_ids = {
+        entity["ei"]
+        for entity in result["entities"]
+    }
+
+    assert "sensor.direct" not in entity_ids
+    assert "sensor.other" in entity_ids

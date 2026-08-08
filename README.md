@@ -1,11 +1,12 @@
 # Codex Home Assistant MCP
 
 A read-only MCP server that allows Codex and other MCP-compatible
-clients to inspect and diagnose a Home Assistant installation.
+clients to inspect, diagnose, and understand a Home Assistant
+installation.
 
 ## Current version
 
-0.5.0
+0.6.0
 
 ## Features
 
@@ -19,7 +20,21 @@ clients to inspect and diagnose a Home Assistant installation.
 - List entity states
 - List entities by domain
 - Inspect a specific entity
+- Read the Home Assistant entity registry
 - Bounded MCP responses
+
+### Devices
+
+- Read the Home Assistant device registry
+- Resolve entity-to-device relationships
+
+### Areas
+
+- Read the Home Assistant area registry
+- Find entities belonging to an area
+- Resolve direct entity area assignments
+- Resolve area assignments inherited from devices
+- Preserve entity-level area overrides
 
 ### Automations
 
@@ -41,11 +56,11 @@ clients to inspect and diagnose a Home Assistant installation.
 ### Services
 
 - List registered services
-- Service execution is disabled
+- Service execution remains disabled
 
 ## Safety
 
-Version 0.5.0 remains operationally read-only.
+Version 0.6.0 remains operationally read-only.
 
 It cannot:
 
@@ -71,13 +86,46 @@ ha-mcp
   +---------- WebSocket API
   |
 Home Assistant
+  |
+  +---------- Entity Registry
+  |
+  +---------- Device Registry
+  |
+  +---------- Area Registry
 ```
+
+## Topology resolution
+
+Home Assistant entities can obtain their area in two ways.
+
+An entity may have a direct area assignment:
+
+```text
+Entity
+  |
+  +--> Area
+```
+
+Or an entity may inherit its area from its device:
+
+```text
+Entity
+  |
+  +--> Device
+         |
+         +--> Area
+```
+
+If an entity has its own explicit area assignment, that assignment
+takes precedence over the device area.
+
+The `find_entities_by_area` MCP tool implements this resolution.
 
 ## Reliability features
 
-Version 0.5.0 adds:
+The project includes:
 
-- automated tests
+- automated pytest tests
 - GitHub Actions CI
 - bounded dependency versions
 - reusable HTTP connection pooling
@@ -87,7 +135,8 @@ Version 0.5.0 adds:
 - normalized exceptions
 - total WebSocket operation timeouts
 - protected WebSocket request IDs
-- concurrent automation diagnostics
+- concurrent diagnostic queries
+- regression coverage for installations with more than 500 entities
 
 ## Environment configuration
 
@@ -112,7 +161,7 @@ An alternative dotenv file may be selected with:
 HA_ENV_FILE=/path/to/file.env
 ```
 
-Normal environment variables take precedence over dotenv values.
+Environment variables take precedence over dotenv values.
 
 ## Installation
 
@@ -134,7 +183,7 @@ pip install -e ".[dev]"
 Compile:
 
 ```bash
-python -m compileall src
+python -m compileall src tests
 ```
 
 Run the test suite:
@@ -151,6 +200,26 @@ Example:
 [mcp_servers.homeassistant]
 command = "/path/to/codex-homeassistant/.venv/bin/ha-mcp"
 enabled = true
+```
+
+## Current MCP discovery capabilities
+
+Codex can inspect:
+
+- current entity states
+- entity registry
+- device registry
+- area registry
+- entity/device/area relationships
+- automation history
+- automation logbook
+- Home Assistant configuration health
+
+This allows queries such as:
+
+```text
+Find every entity in the Basement, including entities
+that inherit their area from a device.
 ```
 
 ## MCP response limits
@@ -173,16 +242,15 @@ The server can invoke:
 POST /api/config/core/check_config
 ```
 
-This checks the Home Assistant configuration but does not modify it.
+This validates Home Assistant configuration without modifying it.
 
 ## WebSocket support
 
-The WebSocket client currently provides authenticated connectivity
-checking with Home Assistant's ping/pong mechanism.
-
-The infrastructure is intentionally kept read-only in version 0.5.0.
+The WebSocket client provides authenticated access to read-only
+Home Assistant registry information and connectivity checks.
 
 ## Development policy
 
-Write capabilities should not be added until the read-only client,
-tests, error handling and safety boundaries are considered stable.
+Write capabilities will not be introduced until the read-only
+discovery, diagnostics, tests, and safety boundaries are sufficiently
+mature.
