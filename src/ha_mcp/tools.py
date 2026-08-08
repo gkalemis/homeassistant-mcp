@@ -3,92 +3,117 @@ from typing import Any
 from mcp.server import MCPServer
 
 from .client import HomeAssistantClient
+from .validation import (
+    validate_domain,
+    validate_limit,
+)
 
 
 def register_tools(
     mcp: MCPServer,
     client: HomeAssistantClient,
 ) -> None:
-    """Register Home Assistant tools with the MCP server."""
+    """Register read-only Home Assistant MCP tools."""
 
     @mcp.tool()
-    async def home_assistant_status() -> dict[str, Any]:
-        """
-        Check whether the Home Assistant REST API is reachable.
-        """
+    async def home_assistant_status(
+    ) -> dict[str, Any]:
+        """Check REST API connectivity."""
+
         return await client.api_status()
 
     @mcp.tool()
-    async def home_assistant_websocket_status() -> dict[str, Any]:
-        """
-        Check authenticated Home Assistant WebSocket connectivity.
+    async def home_assistant_websocket_status(
+    ) -> dict[str, bool]:
+        """Check authenticated WebSocket connectivity."""
 
-        This operation is read-only.
-        """
         return await client.websocket_ping()
 
     @mcp.tool()
-    async def get_config() -> dict[str, Any]:
-        """
-        Return Home Assistant configuration information.
-        """
+    async def get_config(
+    ) -> dict[str, Any]:
+        """Return Home Assistant configuration metadata."""
+
         return await client.config()
 
     @mcp.tool()
-    async def check_configuration() -> dict[str, Any]:
+    async def check_configuration(
+    ) -> dict[str, Any]:
         """
-        Run Home Assistant's configuration.yaml validation.
+        Validate Home Assistant configuration.
 
-        This checks the configuration but does not modify it.
+        This operation does not modify Home Assistant.
         """
+
         return await client.check_configuration()
 
     @mcp.tool()
-    async def list_services() -> list[dict[str, Any]]:
+    async def list_services(
+        limit: int = 200,
+    ) -> list[dict[str, Any]]:
         """
-        Return all registered Home Assistant services.
+        Return registered Home Assistant services.
 
-        Listing services does not execute them.
+        Results are bounded to protect MCP context.
         """
-        return await client.services()
+
+        limit = validate_limit(limit)
+
+        services = await client.services()
+
+        return services[:limit]
 
     @mcp.tool()
-    async def get_states() -> list[dict[str, Any]]:
+    async def get_states(
+        limit: int = 200,
+    ) -> list[dict[str, Any]]:
         """
-        Return the current state of every Home Assistant entity.
+        Return Home Assistant entity states.
+
+        Results are bounded to protect MCP context.
         """
-        return await client.states()
+
+        return await client.states(
+            limit=limit
+        )
 
     @mcp.tool()
     async def get_entity(
         entity_id: str,
     ) -> dict[str, Any]:
-        """
-        Return the current state and attributes of one entity.
-        """
-        return await client.entity(entity_id)
+        """Return one entity and its attributes."""
+
+        return await client.entity(
+            entity_id
+        )
 
     @mcp.tool()
     async def list_entities(
         domain: str,
+        limit: int = 200,
     ) -> list[dict[str, Any]]:
         """
-        Return entities belonging to a Home Assistant domain.
+        Return entities belonging to a domain.
 
-        Examples:
-        light
-        switch
-        sensor
-        binary_sensor
-        climate
-        automation
-        script
+        The complete Home Assistant state list is filtered
+        before the requested result limit is applied.
         """
-        states = await client.states()
+
+        domain = validate_domain(
+            domain
+        )
+
+        limit = validate_limit(
+            limit
+        )
+
+        states = await client.states(
+            limit=None
+        )
 
         prefix = f"{domain}."
 
-        return [
+        matching = [
             state
             for state in states
             if state.get(
@@ -97,86 +122,136 @@ def register_tools(
             ).startswith(prefix)
         ]
 
-    @mcp.tool()
-    async def list_automations() -> list[dict[str, Any]]:
-        """
-        Return all Home Assistant automation entities.
-        """
-        states = await client.states()
+        return matching[:limit]
 
-        return [
+    @mcp.tool()
+    async def list_automations(
+        limit: int = 200,
+    ) -> list[dict[str, Any]]:
+        """
+        Return Home Assistant automation entities.
+
+        The complete state list is filtered before
+        applying the result limit.
+        """
+
+        limit = validate_limit(
+            limit
+        )
+
+        states = await client.states(
+            limit=None
+        )
+
+        automations = [
             state
             for state in states
             if state.get(
                 "entity_id",
                 "",
-            ).startswith("automation.")
+            ).startswith(
+                "automation."
+            )
         ]
 
-    @mcp.tool()
-    async def list_scripts() -> list[dict[str, Any]]:
-        """
-        Return all Home Assistant script entities.
-        """
-        states = await client.states()
+        return automations[:limit]
 
-        return [
+    @mcp.tool()
+    async def list_scripts(
+        limit: int = 200,
+    ) -> list[dict[str, Any]]:
+        """
+        Return Home Assistant script entities.
+
+        The complete state list is filtered before
+        applying the result limit.
+        """
+
+        limit = validate_limit(
+            limit
+        )
+
+        states = await client.states(
+            limit=None
+        )
+
+        scripts = [
             state
             for state in states
             if state.get(
                 "entity_id",
                 "",
-            ).startswith("script.")
+            ).startswith(
+                "script."
+            )
         ]
+
+        return scripts[:limit]
 
     @mcp.tool()
     async def get_history(
         entity_id: str,
         start_time: str,
-    ) -> Any:
+        end_time: str | None = None,
+        limit: int = 100,
+        minimal_response: bool = True,
+    ) -> list[Any]:
         """
-        Return state history for an entity.
+        Return bounded state history.
 
-        start_time must be ISO 8601.
-
-        Example:
-        2026-08-08T00:00:00+03:00
+        start_time and end_time use ISO-8601 format.
         """
+
         return await client.history(
-            entity_id=entity_id,
-            start_time=start_time,
+            entity_id,
+            start_time,
+            end_time=end_time,
+            limit=limit,
+            minimal_response=(
+                minimal_response
+            ),
         )
 
     @mcp.tool()
     async def get_logbook(
         start_time: str,
         entity_id: str | None = None,
-    ) -> Any:
+        end_time: str | None = None,
+        limit: int = 100,
+    ) -> list[Any]:
         """
-        Return Home Assistant logbook entries.
+        Return bounded Home Assistant logbook entries.
 
-        start_time must be ISO 8601.
-        entity_id is optional.
+        start_time and end_time use ISO-8601 format.
         """
+
         return await client.logbook(
-            start_time=start_time,
-            entity_id=entity_id,
+            start_time,
+            entity_id,
+            end_time=end_time,
+            limit=limit,
         )
 
     @mcp.tool()
     async def diagnose_automation(
         entity_id: str,
         start_time: str,
+        end_time: str | None = None,
+        limit: int = 100,
     ) -> dict[str, Any]:
         """
-        Collect diagnostic information about a Home Assistant automation.
+        Collect read-only automation diagnostics.
 
-        Returns current state, last-triggered time, execution mode,
-        active execution count, state history and logbook entries.
-
-        This tool does not modify the automation.
+        Returns the automation's current state,
+        last-triggered time, mode, active count,
+        history and logbook information.
         """
-        return await client.automation_diagnostics(
-            entity_id=entity_id,
-            start_time=start_time,
+
+        return (
+            await client.automation_diagnostics(
+                entity_id,
+                start_time,
+                end_time=end_time,
+                limit=limit,
+            )
         )

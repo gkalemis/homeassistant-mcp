@@ -5,46 +5,59 @@ clients to inspect and diagnose a Home Assistant installation.
 
 ## Current version
 
-0.4.0
+0.5.0
 
 ## Features
 
 ### Connectivity
 
-- Check Home Assistant REST API connectivity
-- Check authenticated WebSocket API connectivity
+- REST API health check
+- Authenticated WebSocket health check
 
 ### Entities
 
-- List all entities
+- List entity states
 - List entities by domain
 - Inspect a specific entity
+- Bounded MCP responses
 
 ### Automations
 
-- List automation entities
-- Inspect automation state
-- Inspect automation history
-- Inspect automation logbook
-- Run combined automation diagnostics
+- List automations
+- Inspect current automation state
+- Inspect history
+- Inspect logbook
+- Combined automation diagnostics
 
 ### Scripts
 
-- List Home Assistant script entities
+- List Home Assistant scripts
 
 ### Configuration
 
-- Read Home Assistant configuration information
-- Run the full Home Assistant configuration check
+- Read Home Assistant configuration metadata
+- Run Home Assistant's full configuration validation
 
 ### Services
 
-- List registered Home Assistant services
-- Services cannot currently be executed
+- List registered services
+- Service execution is disabled
 
-## REST and WebSocket APIs
+## Safety
 
-The MCP server communicates with Home Assistant using both APIs:
+Version 0.5.0 remains operationally read-only.
+
+It cannot:
+
+- turn devices on or off
+- call Home Assistant services
+- modify entity states
+- modify automations
+- modify scripts
+- modify dashboards
+- restart Home Assistant
+
+## Architecture
 
 ```text
 Codex
@@ -53,36 +66,32 @@ Codex
   |
 ha-mcp
   |
-  +---------------- REST API
+  +---------- REST API
   |
-  +---------------- WebSocket API
+  +---------- WebSocket API
   |
 Home Assistant
 ```
 
-The WebSocket layer is currently used only for authenticated
-connectivity checks and provides infrastructure for future features.
+## Reliability features
 
-## Safety
+Version 0.5.0 adds:
 
-Version 0.4.0 is operationally read-only.
-
-It cannot:
-
-- turn devices on or off
-- execute Home Assistant services
-- modify entity states
-- modify automations
-- modify scripts
-- modify dashboards
-- restart Home Assistant
-
-Configuration checking and diagnostic operations do not modify
-Home Assistant.
+- automated tests
+- GitHub Actions CI
+- bounded dependency versions
+- reusable HTTP connection pooling
+- URL-safe query parameter handling
+- bounded history and logbook responses
+- input validation
+- normalized exceptions
+- total WebSocket operation timeouts
+- protected WebSocket request IDs
+- concurrent automation diagnostics
 
 ## Environment configuration
 
-Create:
+The normal development installation uses:
 
 ```text
 config/.env
@@ -97,6 +106,14 @@ HA_TOKEN=YOUR_LONG_LIVED_ACCESS_TOKEN
 
 Never commit this file.
 
+An alternative dotenv file may be selected with:
+
+```text
+HA_ENV_FILE=/path/to/file.env
+```
+
+Normal environment variables take precedence over dotenv values.
+
 ## Installation
 
 Create a virtual environment:
@@ -106,10 +123,24 @@ python3 -m venv .venv
 source .venv/bin/activate
 ```
 
-Install the project:
+Install development dependencies:
 
 ```bash
-pip install -e .
+pip install -e ".[dev]"
+```
+
+## Testing
+
+Compile:
+
+```bash
+python -m compileall src
+```
+
+Run the test suite:
+
+```bash
+pytest -v
 ```
 
 ## Codex MCP configuration
@@ -122,42 +153,36 @@ command = "/path/to/codex-homeassistant/.venv/bin/ha-mcp"
 enabled = true
 ```
 
-## Development
+## MCP response limits
 
-Compile check:
+Potentially large responses are bounded by default.
 
-```bash
-python -m compileall src
-```
+History and logbook tools support:
 
-Run manually:
+- `start_time`
+- optional `end_time`
+- configurable `limit`
 
-```bash
-ha-mcp
-```
-
-The server uses stdio transport. When started manually it waits
-for an MCP client connection.
+The maximum result limit accepted by the MCP interface is 500.
 
 ## Home Assistant configuration validation
 
-The server can run Home Assistant's full configuration check through:
+The server can invoke:
 
 ```text
 POST /api/config/core/check_config
 ```
 
-No configuration is changed by this operation.
+This checks the Home Assistant configuration but does not modify it.
 
-## Automation validation
+## WebSocket support
 
-Home Assistant documents a WebSocket `validate_config` command for
-validating triggers, conditions and actions.
+The WebSocket client currently provides authenticated connectivity
+checking with Home Assistant's ping/pong mechanism.
 
-This MCP server does not currently expose that command because the
-Home Assistant 2026.8 instance used during development rejects those
-payload fields despite the published API documentation.
+The infrastructure is intentionally kept read-only in version 0.5.0.
 
-The feature will remain disabled until its behavior is verified against
-the running Home Assistant API rather than guessed from undocumented
-implementation details.
+## Development policy
+
+Write capabilities should not be added until the read-only client,
+tests, error handling and safety boundaries are considered stable.
