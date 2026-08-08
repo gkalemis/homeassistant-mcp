@@ -9,22 +9,63 @@ def register_tools(
     mcp: MCPServer,
     client: HomeAssistantClient,
 ) -> None:
+    """Register Home Assistant tools with the MCP server."""
 
     @mcp.tool()
     async def home_assistant_status() -> dict[str, Any]:
-        """Check whether the Home Assistant REST API is reachable."""
+        """
+        Check whether the Home Assistant REST API is reachable.
+        """
         return await client.api_status()
 
     @mcp.tool()
+    async def home_assistant_websocket_status() -> dict[str, Any]:
+        """
+        Check authenticated Home Assistant WebSocket connectivity.
+
+        This operation is read-only.
+        """
+        return await client.websocket_ping()
+
+    @mcp.tool()
+    async def get_config() -> dict[str, Any]:
+        """
+        Return Home Assistant configuration information.
+        """
+        return await client.config()
+
+    @mcp.tool()
+    async def check_configuration() -> dict[str, Any]:
+        """
+        Run Home Assistant's configuration.yaml validation.
+
+        This checks the configuration but does not modify it.
+        """
+        return await client.check_configuration()
+
+    @mcp.tool()
+    async def list_services() -> list[dict[str, Any]]:
+        """
+        Return all registered Home Assistant services.
+
+        Listing services does not execute them.
+        """
+        return await client.services()
+
+    @mcp.tool()
     async def get_states() -> list[dict[str, Any]]:
-        """Return the current state of every Home Assistant entity."""
+        """
+        Return the current state of every Home Assistant entity.
+        """
         return await client.states()
 
     @mcp.tool()
     async def get_entity(
         entity_id: str,
     ) -> dict[str, Any]:
-        """Return the state and attributes of one entity."""
+        """
+        Return the current state and attributes of one entity.
+        """
         return await client.entity(entity_id)
 
     @mcp.tool()
@@ -32,14 +73,16 @@ def register_tools(
         domain: str,
     ) -> list[dict[str, Any]]:
         """
-        Return all Home Assistant entities belonging to a domain.
+        Return entities belonging to a Home Assistant domain.
 
         Examples:
         light
         switch
         sensor
-        automation
+        binary_sensor
         climate
+        automation
+        script
         """
         states = await client.states()
 
@@ -48,42 +91,43 @@ def register_tools(
         return [
             state
             for state in states
-            if state.get("entity_id", "").startswith(prefix)
+            if state.get(
+                "entity_id",
+                "",
+            ).startswith(prefix)
         ]
 
     @mcp.tool()
     async def list_automations() -> list[dict[str, Any]]:
-        """Return all Home Assistant automation entities."""
+        """
+        Return all Home Assistant automation entities.
+        """
         states = await client.states()
 
         return [
             state
             for state in states
-            if state.get("entity_id", "").startswith("automation.")
+            if state.get(
+                "entity_id",
+                "",
+            ).startswith("automation.")
         ]
 
     @mcp.tool()
     async def list_scripts() -> list[dict[str, Any]]:
-        """Return all Home Assistant script entities."""
+        """
+        Return all Home Assistant script entities.
+        """
         states = await client.states()
 
         return [
             state
             for state in states
-            if state.get("entity_id", "").startswith("script.")
+            if state.get(
+                "entity_id",
+                "",
+            ).startswith("script.")
         ]
-
-    @mcp.tool()
-    async def get_config() -> dict[str, Any]:
-        """Return basic Home Assistant configuration information."""
-        return await client.config()
-
-
-    @mcp.tool()
-    async def list_services() -> list[dict[str, Any]]:
-        """Return all registered Home Assistant services."""
-        return await client.services()
-
 
     @mcp.tool()
     async def get_history(
@@ -93,14 +137,15 @@ def register_tools(
         """
         Return state history for an entity.
 
-        start_time must be ISO 8601, for example:
-        2026-08-07T00:00:00+03:00
+        start_time must be ISO 8601.
+
+        Example:
+        2026-08-08T00:00:00+03:00
         """
         return await client.history(
             entity_id=entity_id,
             start_time=start_time,
         )
-
 
     @mcp.tool()
     async def get_logbook(
@@ -126,16 +171,10 @@ def register_tools(
         """
         Collect diagnostic information about a Home Assistant automation.
 
-        Returns:
-        - current automation state
-        - last triggered time
-        - execution mode
-        - current active executions
-        - state history
-        - logbook entries
+        Returns current state, last-triggered time, execution mode,
+        active execution count, state history and logbook entries.
 
-        start_time must be ISO 8601, for example:
-        2026-08-07T00:00:00+03:00
+        This tool does not modify the automation.
         """
         return await client.automation_diagnostics(
             entity_id=entity_id,

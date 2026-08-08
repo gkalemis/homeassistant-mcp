@@ -1,6 +1,6 @@
 [project]
 name = "codex-homeassistant"
-version = "0.1.0"
+version = "0.4.0"
 description = "Home Assistant MCP server for Codex"
 requires-python = ">=3.10"
 
@@ -8,6 +8,7 @@ dependencies = [
     "mcp[cli]",
     "httpx",
     "python-dotenv",
+    "websockets",
 ]
 
 [project.scripts]
