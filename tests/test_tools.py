@@ -82,10 +82,7 @@ async def test_list_entities_filters_before_limit(
     )
 
     assert len(result) == 1
-    assert (
-        result[0]["entity_id"]
-        == "switch.after_500"
-    )
+    assert result[0]["entity_id"] == "switch.after_500"
 
 
 @pytest.mark.asyncio
@@ -99,10 +96,7 @@ async def test_list_automations_filters_before_limit(
     )
 
     assert len(result) == 1
-    assert (
-        result[0]["entity_id"]
-        == "automation.after_500"
-    )
+    assert result[0]["entity_id"] == "automation.after_500"
 
 
 @pytest.mark.asyncio
@@ -116,7 +110,4 @@ async def test_list_scripts_filters_before_limit(
     )
 
     assert len(result) == 1
-    assert (
-        result[0]["entity_id"]
-        == "script.after_500"
-    )
+    assert result[0]["entity_id"] == "script.after_500"
