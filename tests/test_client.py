@@ -444,6 +444,60 @@ async def test_floor_registry_command(
 
 
 @pytest.mark.asyncio
+async def test_config_entries_command_is_fixed_and_read_only(
+    settings: Settings,
+) -> None:
+    client = HomeAssistantClient(settings)
+    entries = [{"entry_id": "entry_1", "domain": "tplink"}]
+    websocket_command = AsyncMock(return_value=entries)
+    client.websocket_command = websocket_command
+
+    try:
+        assert await client.config_entries() == entries
+        websocket_command.assert_awaited_once_with(
+            {"type": "config_entries/get"}
+        )
+    finally:
+        await client.close()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("method_name", "command", "response"),
+    [
+        (
+            "entity_registry_for_display",
+            "config/entity_registry/list_for_display",
+            {"entities": []},
+        ),
+        ("device_registry", "config/device_registry/list", []),
+        ("area_registry", "config/area_registry/list", []),
+        ("floor_registry", "config/floor_registry/list", []),
+        ("config_entries", "config_entries/get", []),
+    ],
+)
+async def test_discovery_client_commands_are_fixed_reads(
+    settings: Settings,
+    method_name: str,
+    command: str,
+    response: Any,
+) -> None:
+    client = HomeAssistantClient(settings)
+    websocket_command = AsyncMock(return_value=response)
+    client.websocket_command = websocket_command
+
+    try:
+        await getattr(client, method_name)()
+        websocket_command.assert_awaited_once_with({"type": command})
+        assert all(
+            token not in command
+            for token in ("create", "update", "delete", "call_service")
+        )
+    finally:
+        await client.close()
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("method_name", "response"),
     [
@@ -452,6 +506,7 @@ async def test_floor_registry_command(
         ("device_registry", {}),
         ("area_registry", {}),
         ("floor_registry", {}),
+        ("config_entries", {}),
     ],
 )
 async def test_registry_response_shape_validation(

@@ -2,6 +2,39 @@
 
 All notable changes to this project will be documented here.
 
+## [0.8.0]
+
+### Added
+
+- Dedicated normalized `TopologySnapshot` discovery layer
+- Fixed read-only `config_entries/get` client method
+- `search_entities` with name/ID, domain, device, area, floor,
+  integration, state, and availability filters
+- `search_devices` with name/ID, area, floor, integration, and
+  associated-entity availability filters
+- `summarize_home_topology` with bounded floors, areas, devices,
+  integrations, domains, and entity availability counts
+- Compact discovery responses that omit raw attributes, identifiers,
+  connections, configuration URLs, and credentials
+- `enabled_registry_and_current_states` scope metadata
+- Dedicated topology, deterministic ordering, filtering-before-slicing,
+  response-count, command-audit, and tool-allowlist tests
+
+### Changed
+
+- Area and floor entity discovery now share the topology layer
+- Entity area overrides continue to take precedence over device areas
+- Floor resolution derives from each entity's effective area
+- Current-state-only entities are included in semantic search
+- Registry entities without state are reported as `no_state`
+- Only the exact `unavailable` state is considered unavailable
+
+### Safety
+
+- No generic WebSocket MCP tool
+- No service execution or entity-state changes
+- No registry, automation, script, reload, restart, or other write tools
+
 ## [0.7.0]
 
 ### Added

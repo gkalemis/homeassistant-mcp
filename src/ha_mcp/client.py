@@ -590,3 +590,21 @@ class HomeAssistantClient:
             )
 
         return result
+
+    async def config_entries(
+        self,
+    ) -> list[dict[str, Any]]:
+        """Return configuration entries through one fixed read-only command."""
+
+        result = await self.websocket_command(
+            {
+                "type": "config_entries/get",
+            }
+        )
+
+        if not isinstance(result, list):
+            raise HomeAssistantAPIError(
+                "Unexpected Home Assistant configuration entries response"
+            )
+
+        return result

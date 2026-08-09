@@ -1,34 +1,20 @@
-import asyncio
 from typing import Any
 
 from mcp.server import MCPServer
 
 from .client import HomeAssistantClient
 from .exceptions import HomeAssistantValidationError
+from .topology import ENTITY_SCOPE, TopologySnapshot
 from .validation import (
     validate_domain,
     validate_limit,
 )
 
-
-def _resolve_effective_area(
-    entity: dict[str, Any],
-    device_areas: dict[str, str | None],
-) -> tuple[str | None, str | None]:
-    """Resolve an entity's direct or device-inherited area."""
-
-    entity_area_id = entity.get("ai")
-
-    if entity_area_id:
-        return str(entity_area_id), "entity"
-
-    device_id = entity.get("di")
-    device_area_id = device_areas.get(device_id)
-
-    if device_area_id:
-        return device_area_id, "device"
-
-    return None, None
+def _optional_filter(value: str | None) -> str | None:
+    if value is None:
+        return None
+    normalized = value.strip()
+    return normalized or None
 
 
 def register_tools(
@@ -316,58 +302,15 @@ def register_tools(
                 "Area name cannot be empty"
             )
 
-        entity_registry, devices, areas = await asyncio.gather(
-            client.entity_registry_for_display(),
-            client.device_registry(),
-            client.area_registry(),
-        )
-
-        matching_area = next(
-            (
-                area
-                for area in areas
-                if str(
-                    area.get("name", "")
-                ).casefold()
-                == requested_name.casefold()
-            ),
-            None,
+        topology = await TopologySnapshot.from_client(client)
+        matching_area, matches = topology.find_registry_entities_by_area(
+            requested_name
         )
 
         if matching_area is None:
             raise HomeAssistantValidationError(
                 f"Home Assistant area not found: {area_name!r}"
             )
-
-        area_id = matching_area.get("area_id")
-
-        device_areas = {
-            device["id"]: device.get("area_id")
-            for device in devices
-            if device.get("id") is not None
-        }
-
-        matches: list[dict[str, Any]] = []
-
-        for entity in entity_registry.get(
-            "entities",
-            [],
-        ):
-            resolved_area_id, area_source = (
-                _resolve_effective_area(
-                    entity,
-                    device_areas,
-                )
-            )
-
-            if resolved_area_id == area_id:
-                matches.append(
-                    {
-                        **entity,
-                        "resolved_area_id": area_id,
-                        "area_source": area_source,
-                    }
-                )
 
         return {
             "area": matching_area,
@@ -401,71 +344,15 @@ def register_tools(
                 "Floor name cannot be empty"
             )
 
-        entity_registry, devices, areas, floors = (
-            await asyncio.gather(
-                client.entity_registry_for_display(),
-                client.device_registry(),
-                client.area_registry(),
-                client.floor_registry(),
-            )
-        )
-
-        matching_floor = next(
-            (
-                floor
-                for floor in floors
-                if str(
-                    floor.get("name", "")
-                ).casefold()
-                == requested_name.casefold()
-            ),
-            None,
+        topology = await TopologySnapshot.from_client(client)
+        matching_floor, floor_areas, matches = (
+            topology.find_registry_entities_by_floor(requested_name)
         )
 
         if matching_floor is None:
             raise HomeAssistantValidationError(
                 f"Home Assistant floor not found: {floor_name!r}"
             )
-
-        floor_id = matching_floor.get("floor_id")
-        floor_areas = [
-            area
-            for area in areas
-            if area.get("floor_id") == floor_id
-        ]
-        floor_area_ids = {
-            area["area_id"]
-            for area in floor_areas
-            if area.get("area_id") is not None
-        }
-        device_areas = {
-            device["id"]: device.get("area_id")
-            for device in devices
-            if device.get("id") is not None
-        }
-
-        matches: list[dict[str, Any]] = []
-
-        for entity in entity_registry.get(
-            "entities",
-            [],
-        ):
-            resolved_area_id, area_source = (
-                _resolve_effective_area(
-                    entity,
-                    device_areas,
-                )
-            )
-
-            if resolved_area_id in floor_area_ids:
-                matches.append(
-                    {
-                        **entity,
-                        "resolved_area_id": resolved_area_id,
-                        "area_source": area_source,
-                        "resolved_floor_id": floor_id,
-                    }
-                )
 
         return {
             "floor": matching_floor,
@@ -481,4 +368,158 @@ def register_tools(
                 limit,
             ),
             "entities": matches[:limit],
+        }
+
+    @mcp.tool()
+    async def search_entities(
+        text: str | None = None,
+        domain: str | None = None,
+        device: str | None = None,
+        area: str | None = None,
+        floor: str | None = None,
+        integration: str | None = None,
+        state: str | None = None,
+        availability: str | None = None,
+        limit: int = 200,
+    ) -> dict[str, Any]:
+        """Search normalized entities using optional AND-combined filters."""
+
+        limit = validate_limit(limit)
+        if domain is not None:
+            domain = validate_domain(domain)
+        availability = _optional_filter(availability)
+        if availability not in {None, "available", "unavailable", "no_state"}:
+            raise HomeAssistantValidationError(
+                "Availability must be available, unavailable, or no_state"
+            )
+        topology = await TopologySnapshot.from_client(client)
+        matches = topology.search_entities(
+            text=_optional_filter(text),
+            domain=domain,
+            device=_optional_filter(device),
+            area=_optional_filter(area),
+            floor=_optional_filter(floor),
+            integration=_optional_filter(integration),
+            state=_optional_filter(state),
+            availability=availability,
+        )
+        return {
+            "entity_scope": ENTITY_SCOPE,
+            "total_entities": len(matches),
+            "returned_entities": min(len(matches), limit),
+            "entities": matches[:limit],
+        }
+
+    @mcp.tool()
+    async def search_devices(
+        text: str | None = None,
+        area: str | None = None,
+        floor: str | None = None,
+        integration: str | None = None,
+        availability: str | None = None,
+        limit: int = 200,
+    ) -> dict[str, Any]:
+        """Search normalized devices using optional AND-combined filters."""
+
+        limit = validate_limit(limit)
+        availability = _optional_filter(availability)
+        if availability not in {None, "available", "unavailable", "no_state"}:
+            raise HomeAssistantValidationError(
+                "Availability must be available, unavailable, or no_state"
+            )
+        topology = await TopologySnapshot.from_client(client)
+        matches = topology.search_devices(
+            text=_optional_filter(text),
+            area=_optional_filter(area),
+            floor=_optional_filter(floor),
+            integration=_optional_filter(integration),
+            availability=availability,
+        )
+        return {
+            "entity_scope": ENTITY_SCOPE,
+            "total_devices": len(matches),
+            "returned_devices": min(len(matches), limit),
+            "devices": matches[:limit],
+        }
+
+    @mcp.tool()
+    async def summarize_home_topology(
+        limit: int = 200,
+    ) -> dict[str, Any]:
+        """Return a compact, bounded summary of the Home Assistant topology."""
+
+        limit = validate_limit(limit)
+        topology = await TopologySnapshot.from_client(client)
+        unavailable = sum(
+            entity["availability"] == "unavailable"
+            for entity in topology.entities
+        )
+        no_state = sum(
+            entity["availability"] == "no_state"
+            for entity in topology.entities
+        )
+        domain_counts: dict[str, int] = {}
+        for entity in topology.entities:
+            domain_counts[entity["domain"]] = (
+                domain_counts.get(entity["domain"], 0) + 1
+            )
+        domains = [
+            {"domain": domain, "entities": count}
+            for domain, count in sorted(domain_counts.items())
+        ]
+        floors = [
+            {
+                **floor,
+                "areas": sum(
+                    area["floor_id"] == floor["floor_id"]
+                    for area in topology.areas
+                ),
+                "devices": sum(
+                    device["floor_id"] == floor["floor_id"]
+                    for device in topology.devices
+                ),
+                "entities": sum(
+                    entity["floor_id"] == floor["floor_id"]
+                    for entity in topology.entities
+                ),
+            }
+            for floor in topology.floors
+        ]
+        areas = [
+            {
+                **area,
+                "devices": sum(
+                    device["area_id"] == area["area_id"]
+                    for device in topology.devices
+                ),
+                "entities": sum(
+                    entity["area_id"] == area["area_id"]
+                    for entity in topology.entities
+                ),
+            }
+            for area in topology.areas
+        ]
+        return {
+            "entity_scope": ENTITY_SCOPE,
+            "entity_counts": {
+                "total": len(topology.entities),
+                "available": len(topology.entities) - unavailable - no_state,
+                "unavailable": unavailable,
+                "no_state": no_state,
+            },
+            "total_floors": len(floors),
+            "returned_floors": min(len(floors), limit),
+            "floors": floors[:limit],
+            "total_areas": len(areas),
+            "returned_areas": min(len(areas), limit),
+            "areas": areas[:limit],
+            "total_devices": len(topology.devices),
+            "returned_devices": min(len(topology.devices), limit),
+            "devices": list(topology.devices[:limit]),
+            "total_integrations": len(topology.integrations),
+            "returned_integrations": min(len(topology.integrations), limit),
+            "integrations": list(topology.integrations[:limit]),
+            "total_domains": len(domains),
+            "returned_domains": min(len(domains), limit),
+            "domains": domains[:limit],
         }

@@ -154,6 +154,11 @@ class FakeClient:
             },
         ]
 
+    async def config_entries(
+        self,
+    ) -> list[dict[str, Any]]:
+        return []
+
 
 @pytest.fixture
 def registered_tools() -> dict[str, Any]:

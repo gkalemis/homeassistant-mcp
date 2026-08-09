@@ -6,7 +6,7 @@ installation.
 
 ## Current version
 
-0.7.0
+0.8.0
 
 ## Features
 
@@ -22,11 +22,15 @@ installation.
 - Inspect a specific entity
 - Read the Home Assistant entity registry
 - Bounded MCP responses
+- Search by name/ID, domain, device, area, floor, integration,
+  state, and availability
+- Include current-state-only entities alongside enabled registry entities
 
 ### Devices
 
 - Read the Home Assistant device registry
 - Resolve entity-to-device relationships
+- Search by name/ID, area, floor, integration, and derived availability
 
 ### Areas
 
@@ -66,9 +70,19 @@ installation.
 - List registered services
 - Service execution remains disabled
 
+### Discovery
+
+- Build one normalized snapshot from states and the entity, device, area,
+  floor, and config-entry registries
+- Search entities and devices with AND-combined filters
+- Return a compact, bounded home-topology summary
+- Report complete and returned result counts after filtering
+- Exclude raw state attributes, registry identifiers and connections,
+  configuration URLs, and credentials from discovery responses
+
 ## Safety
 
-Version 0.7.0 remains operationally read-only.
+Version 0.8.0 remains operationally read-only.
 
 It cannot:
 
@@ -95,6 +109,8 @@ ha-mcp
   +---------- WebSocket API
   |
 Home Assistant
+  |
+  +---------- Config Entries
   |
   +---------- Floor Registry
   |
@@ -136,6 +152,22 @@ Floor membership is then determined from the entity's effective area.
 This means an entity directly assigned to an area on another floor
 does not inherit the floor of its device.
 
+The internal `TopologySnapshot` performs this join once per discovery
+request and provides the shared resolution used by area lookup, floor
+lookup, entity search, device search, and topology summaries.
+
+Discovery responses use the scope marker:
+
+```text
+entity_scope = enabled_registry_and_current_states
+```
+
+Home Assistant's display registry can omit disabled registry entities.
+Current-state-only entities are still included, while registry entities
+without a current state are reported with `availability = no_state`.
+Only the exact state `unavailable` is treated as unavailable; `unknown`
+remains available for discovery purposes.
+
 ## Example
 
 A floor may contain multiple areas:
@@ -170,6 +202,9 @@ The project includes:
 - registry response-shape validation
 - registry slicing and count metadata tests
 - topology override and hierarchy tests
+- normalized cross-registry topology tests
+- deterministic search sorting and filtering-before-slicing tests
+- fixed read-only WebSocket command and MCP allowlist audits
 
 ## Environment configuration
 
@@ -251,12 +286,26 @@ Codex can inspect:
 - automation history
 - automation logbook
 - Home Assistant configuration health
+- config-entry/integration relationships
+- semantic entity and device search
+- compact bounded topology summaries
 
 Example queries:
 
 ```text
 Find every entity in the Basement area.
+
+Search for unavailable cameras on the 2nd floor.
+
+Find TP-Link devices in Garage.
+
+Give me a compact summary of the home's topology.
 ```
+
+The high-level discovery tools are `search_entities`, `search_devices`,
+and `summarize_home_topology`. Every returned collection is limited to
+1..500 items, is sorted before slicing, and includes `total_*` and
+`returned_*` metadata. Filters are combined with AND semantics.
 
 ```text
 Find every entity on the Basement floor,
