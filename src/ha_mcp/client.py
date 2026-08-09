@@ -574,3 +574,19 @@ class HomeAssistantClient:
             )
 
         return result
+
+    async def floor_registry(
+        self,
+    ) -> list[dict[str, Any]]:
+        result = await self.websocket_command(
+            {
+                "type": "config/floor_registry/list",
+            }
+        )
+
+        if not isinstance(result, list):
+            raise HomeAssistantAPIError(
+                "Unexpected Home Assistant floor registry response"
+            )
+
+        return result

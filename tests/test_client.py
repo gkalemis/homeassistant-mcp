@@ -1,5 +1,6 @@
 import json
 from typing import Any
+from unittest.mock import AsyncMock
 
 import httpx
 import pytest
@@ -411,5 +412,60 @@ async def test_websocket_ping(
             == 1
         )
 
+    finally:
+        await client.close()
+
+
+@pytest.mark.asyncio
+async def test_floor_registry_command(
+    settings: Settings,
+) -> None:
+    client = HomeAssistantClient(settings)
+    floors = [
+        {
+            "floor_id": "basement",
+            "name": "Basement",
+        }
+    ]
+    websocket_command = AsyncMock(
+        return_value=floors
+    )
+    client.websocket_command = websocket_command
+
+    try:
+        assert await client.floor_registry() == floors
+        websocket_command.assert_awaited_once_with(
+            {
+                "type": "config/floor_registry/list",
+            }
+        )
+    finally:
+        await client.close()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("method_name", "response"),
+    [
+        ("entity_registry_for_display", []),
+        ("entity_registry_for_display", {}),
+        ("device_registry", {}),
+        ("area_registry", {}),
+        ("floor_registry", {}),
+    ],
+)
+async def test_registry_response_shape_validation(
+    settings: Settings,
+    method_name: str,
+    response: Any,
+) -> None:
+    client = HomeAssistantClient(settings)
+    client.websocket_command = AsyncMock(
+        return_value=response
+    )
+
+    try:
+        with pytest.raises(HomeAssistantAPIError):
+            await getattr(client, method_name)()
     finally:
         await client.close()

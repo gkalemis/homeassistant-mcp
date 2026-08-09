@@ -2,6 +2,48 @@
 
 All notable changes to this project will be documented here.
 
+## [0.7.0]
+
+### Added
+
+- Home Assistant floor registry discovery
+- `get_floor_registry` MCP tool
+- `find_entities_by_floor` MCP tool
+- Area-to-floor relationship resolution
+- Multi-area floor topology support
+- Shared effective entity-area resolver
+- Floor hierarchy tests
+- Registry response-shape tests
+- Registry slicing and count-metadata tests
+- Over-limit area topology tests
+
+### Changed
+
+- `find_entities_by_area` now uses the shared effective-area resolver
+- Direct entity-area assignments consistently override device-area inheritance
+- Floor limits are applied after complete topology resolution
+
+### Verified
+
+- Floor registry access and multi-area floor resolution
+- Direct and device-inherited area assignments
+- Entity-level area overrides across floor boundaries
+- Complete topology resolution before result limiting
+- Read-only floor and area lookup behavior
+
+### Known limitation
+
+- Entity topology uses Home Assistant's display-oriented entity registry
+  response and may omit disabled entities.
+
+### Safety
+
+- No registry mutation
+- No service execution
+- No entity modification
+- No automation modification
+- No Home Assistant restart operations
+
 ## [0.6.0]
 
 ### Added
@@ -16,21 +58,6 @@ All notable changes to this project will be documented here.
 - Device-inherited area resolution
 - Entity-level area override handling
 - Tests for direct and inherited area relationships
-
-### Verified
-
-- Entity, device, and area registry access
-- Area lookup and effective-area resolution
-- Direct and inherited area assignment behavior
-- Read-only registry and topology operations
-
-### Safety
-
-- All new registry operations are read-only
-- No Home Assistant service execution
-- No entity modification
-- No registry modification
-- No automation modification
 
 ## [0.5.0]
 
@@ -70,12 +97,6 @@ All notable changes to this project will be documented here.
 - Generic WebSocket command infrastructure
 - Read-only WebSocket connectivity check
 - Full Home Assistant configuration validation
-
-### Known limitations
-
-- Automation component validation is not exposed because the
-  documented validate_config WebSocket behavior did not match the
-  Home Assistant instance used during development.
 
 ## [0.3.0]
 

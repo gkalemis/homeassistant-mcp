@@ -11,6 +11,26 @@ from .validation import (
 )
 
 
+def _resolve_effective_area(
+    entity: dict[str, Any],
+    device_areas: dict[str, str | None],
+) -> tuple[str | None, str | None]:
+    """Resolve an entity's direct or device-inherited area."""
+
+    entity_area_id = entity.get("ai")
+
+    if entity_area_id:
+        return str(entity_area_id), "entity"
+
+    device_id = entity.get("di")
+    device_area_id = device_areas.get(device_id)
+
+    if device_area_id:
+        return device_area_id, "device"
+
+    return None, None
+
+
 def register_tools(
     mcp: MCPServer,
     client: HomeAssistantClient,
@@ -249,6 +269,29 @@ def register_tools(
         }
 
     @mcp.tool()
+    async def get_floor_registry(
+        limit: int = 200,
+    ) -> dict[str, Any]:
+        """
+        Return registered Home Assistant floors.
+
+        This is read-only.
+        """
+
+        limit = validate_limit(limit)
+
+        floors = await client.floor_registry()
+
+        return {
+            "floors": floors[:limit],
+            "total_floors": len(floors),
+            "returned_floors": min(
+                len(floors),
+                limit,
+            ),
+        }
+
+    @mcp.tool()
     async def find_entities_by_area(
         area_name: str,
         limit: int = 200,
@@ -298,10 +341,10 @@ def register_tools(
 
         area_id = matching_area.get("area_id")
 
-        area_device_ids = {
-            device.get("id")
+        device_areas = {
+            device["id"]: device.get("area_id")
             for device in devices
-            if device.get("area_id") == area_id
+            if device.get("id") is not None
         }
 
         matches: list[dict[str, Any]] = []
@@ -310,33 +353,128 @@ def register_tools(
             "entities",
             [],
         ):
-            entity_area_id = entity.get("ai")
-            device_id = entity.get("di")
-
-            direct_match = (
-                entity_area_id == area_id
+            resolved_area_id, area_source = (
+                _resolve_effective_area(
+                    entity,
+                    device_areas,
+                )
             )
 
-            inherited_match = (
-                not entity_area_id
-                and device_id in area_device_ids
-            )
-
-            if direct_match or inherited_match:
+            if resolved_area_id == area_id:
                 matches.append(
                     {
                         **entity,
                         "resolved_area_id": area_id,
-                        "area_source": (
-                            "entity"
-                            if direct_match
-                            else "device"
-                        ),
+                        "area_source": area_source,
                     }
                 )
 
         return {
             "area": matching_area,
+            "total_entities": len(matches),
+            "returned_entities": min(
+                len(matches),
+                limit,
+            ),
+            "entities": matches[:limit],
+        }
+
+    @mcp.tool()
+    async def find_entities_by_floor(
+        floor_name: str,
+        limit: int = 200,
+    ) -> dict[str, Any]:
+        """
+        Find entities assigned to areas on a floor.
+
+        Direct entity area assignments take precedence over
+        areas inherited from devices. Floor-name matching is
+        case-insensitive.
+        """
+
+        limit = validate_limit(limit)
+
+        requested_name = floor_name.strip()
+
+        if not requested_name:
+            raise HomeAssistantValidationError(
+                "Floor name cannot be empty"
+            )
+
+        entity_registry, devices, areas, floors = (
+            await asyncio.gather(
+                client.entity_registry_for_display(),
+                client.device_registry(),
+                client.area_registry(),
+                client.floor_registry(),
+            )
+        )
+
+        matching_floor = next(
+            (
+                floor
+                for floor in floors
+                if str(
+                    floor.get("name", "")
+                ).casefold()
+                == requested_name.casefold()
+            ),
+            None,
+        )
+
+        if matching_floor is None:
+            raise HomeAssistantValidationError(
+                f"Home Assistant floor not found: {floor_name!r}"
+            )
+
+        floor_id = matching_floor.get("floor_id")
+        floor_areas = [
+            area
+            for area in areas
+            if area.get("floor_id") == floor_id
+        ]
+        floor_area_ids = {
+            area["area_id"]
+            for area in floor_areas
+            if area.get("area_id") is not None
+        }
+        device_areas = {
+            device["id"]: device.get("area_id")
+            for device in devices
+            if device.get("id") is not None
+        }
+
+        matches: list[dict[str, Any]] = []
+
+        for entity in entity_registry.get(
+            "entities",
+            [],
+        ):
+            resolved_area_id, area_source = (
+                _resolve_effective_area(
+                    entity,
+                    device_areas,
+                )
+            )
+
+            if resolved_area_id in floor_area_ids:
+                matches.append(
+                    {
+                        **entity,
+                        "resolved_area_id": resolved_area_id,
+                        "area_source": area_source,
+                        "resolved_floor_id": floor_id,
+                    }
+                )
+
+        return {
+            "floor": matching_floor,
+            "areas": floor_areas[:limit],
+            "total_areas": len(floor_areas),
+            "returned_areas": min(
+                len(floor_areas),
+                limit,
+            ),
             "total_entities": len(matches),
             "returned_entities": min(
                 len(matches),

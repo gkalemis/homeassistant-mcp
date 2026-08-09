@@ -6,7 +6,7 @@ installation.
 
 ## Current version
 
-0.6.0
+0.7.0
 
 ## Features
 
@@ -32,9 +32,17 @@ installation.
 
 - Read the Home Assistant area registry
 - Find entities belonging to an area
-- Resolve direct entity area assignments
+- Resolve direct entity-area assignments
 - Resolve area assignments inherited from devices
 - Preserve entity-level area overrides
+
+### Floors
+
+- Read the Home Assistant floor registry
+- Resolve area-to-floor relationships
+- Find entities belonging to a floor
+- Combine multiple areas belonging to the same floor
+- Preserve entity-level area overrides while resolving floor membership
 
 ### Automations
 
@@ -60,13 +68,14 @@ installation.
 
 ## Safety
 
-Version 0.6.0 remains operationally read-only.
+Version 0.7.0 remains operationally read-only.
 
 It cannot:
 
 - turn devices on or off
 - call Home Assistant services
 - modify entity states
+- modify registries
 - modify automations
 - modify scripts
 - modify dashboards
@@ -87,39 +96,60 @@ ha-mcp
   |
 Home Assistant
   |
-  +---------- Entity Registry
+  +---------- Floor Registry
+  |
+  +---------- Area Registry
   |
   +---------- Device Registry
   |
-  +---------- Area Registry
+  +---------- Entity Registry
 ```
 
 ## Topology resolution
 
-Home Assistant entities can obtain their area in two ways.
-
-An entity may have a direct area assignment:
+Home Assistant topology is resolved hierarchically.
 
 ```text
-Entity
+Floor
   |
   +--> Area
+         |
+         +--> Device
+                |
+                +--> Entity
 ```
 
-Or an entity may inherit its area from its device:
+An entity can override its device's area assignment.
+
+Effective entity area resolution is:
 
 ```text
-Entity
+Entity has explicit area?
   |
-  +--> Device
-         |
-         +--> Area
+  +-- yes --> use entity area
+  |
+  +-- no ---> use device area, if available
 ```
 
-If an entity has its own explicit area assignment, that assignment
-takes precedence over the device area.
+Floor membership is then determined from the entity's effective area.
 
-The `find_entities_by_area` MCP tool implements this resolution.
+This means an entity directly assigned to an area on another floor
+does not inherit the floor of its device.
+
+## Example
+
+A floor may contain multiple areas:
+
+```text
+Basement floor
+  |
+  +-- Basement area
+  |
+  +-- Room 1 area
+```
+
+Entities from both areas belong to the Basement floor, while the
+areas remain distinct.
 
 ## Reliability features
 
@@ -137,6 +167,9 @@ The project includes:
 - protected WebSocket request IDs
 - concurrent diagnostic queries
 - regression coverage for installations with more than 500 entities
+- registry response-shape validation
+- registry slicing and count metadata tests
+- topology override and hierarchy tests
 
 ## Environment configuration
 
@@ -202,37 +235,43 @@ command = "/path/to/codex-homeassistant/.venv/bin/ha-mcp"
 enabled = true
 ```
 
-## Current MCP discovery capabilities
+## Current MCP topology capabilities
 
 Codex can inspect:
 
-- current entity states
+- entity states
 - entity registry
 - device registry
 - area registry
-- entity/device/area relationships
+- floor registry
+- entity-to-device relationships
+- device-to-area relationships
+- area-to-floor relationships
+- direct and inherited area assignments
 - automation history
 - automation logbook
 - Home Assistant configuration health
 
-This allows queries such as:
+Example queries:
 
 ```text
-Find every entity in the Basement, including entities
-that inherit their area from a device.
+Find every entity in the Basement area.
+```
+
+```text
+Find every entity on the Basement floor,
+including entities in all areas assigned to that floor.
 ```
 
 ## MCP response limits
 
 Potentially large responses are bounded by default.
 
-History and logbook tools support:
+The maximum configurable result limit accepted by the MCP interface
+is 500.
 
-- `start_time`
-- optional `end_time`
-- configurable `limit`
-
-The maximum result limit accepted by the MCP interface is 500.
+Limits are applied only after complete topology resolution so valid
+matches are not silently omitted.
 
 ## Home Assistant configuration validation
 
@@ -246,8 +285,23 @@ This validates Home Assistant configuration without modifying it.
 
 ## WebSocket support
 
-The WebSocket client provides authenticated access to read-only
-Home Assistant registry information and connectivity checks.
+The WebSocket client provides authenticated read-only access to:
+
+- entity registry
+- device registry
+- area registry
+- floor registry
+- connectivity checks
+
+## Known limitation
+
+Topology discovery currently uses Home Assistant's
+`config/entity_registry/list_for_display` representation.
+
+This is display-oriented and may omit disabled registry entities.
+Therefore area and floor topology results currently describe the
+enabled/display entity set rather than necessarily every registry
+entry.
 
 ## Development policy
 
