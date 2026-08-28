@@ -3,10 +3,12 @@ from typing import Any
 from mcp.server import MCPServer
 
 from .client import HomeAssistantClient
+from .diagnostics import DiagnosticContext
 from .exceptions import HomeAssistantValidationError
 from .topology import ENTITY_SCOPE, TopologySnapshot
 from .validation import (
     validate_domain,
+    validate_entity_id,
     validate_limit,
 )
 
@@ -523,3 +525,47 @@ def register_tools(
             "returned_domains": min(len(domains), limit),
             "domains": domains[:limit],
         }
+
+    @mcp.tool()
+    async def diagnose_entity(
+        entity_id: str,
+        limit: int = 50,
+    ) -> dict[str, Any]:
+        """Diagnose one entity using normalized read-only topology data."""
+
+        entity_id = validate_entity_id(entity_id)
+        limit = validate_limit(limit)
+        diagnostics = await DiagnosticContext.from_client(client)
+        return diagnostics.diagnose_entity(entity_id, limit)
+
+    @mcp.tool()
+    async def diagnose_device(
+        device: str,
+        limit: int = 50,
+    ) -> dict[str, Any]:
+        """Diagnose one device and its related entities."""
+
+        query = device.strip()
+        if not query:
+            raise HomeAssistantValidationError(
+                "Device lookup cannot be empty"
+            )
+        limit = validate_limit(limit)
+        diagnostics = await DiagnosticContext.from_client(client)
+        return diagnostics.diagnose_device(query, limit)
+
+    @mcp.tool()
+    async def diagnose_area(
+        area: str,
+        limit: int = 50,
+    ) -> dict[str, Any]:
+        """Diagnose one area and its related devices and entities."""
+
+        query = area.strip()
+        if not query:
+            raise HomeAssistantValidationError(
+                "Area lookup cannot be empty"
+            )
+        limit = validate_limit(limit)
+        diagnostics = await DiagnosticContext.from_client(client)
+        return diagnostics.diagnose_area(query, limit)

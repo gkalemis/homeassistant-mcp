@@ -2,6 +2,48 @@
 
 All notable changes to this project will be documented here.
 
+## [0.9.0]
+
+### Added
+
+- `diagnose_entity` for normalized state, registry, device, effective-area,
+  floor, sibling, and issue context
+- `diagnose_device` for related entities, aggregate health, domains,
+  integrations, and relationship findings
+- `diagnose_area` for direct devices, effective-area entities, domains,
+  floor context, and relationship findings
+- Full entity-registry visibility for diagnostics through the fixed
+  read-only `config/entity_registry/list` command
+- Partial-source diagnostics with normalized completeness metadata and
+  dependent-finding suppression
+- Shared relationship-aware `DiagnosticContext` with deterministic,
+  bounded projections and conservative issue handling
+
+### Changed
+
+- Diagnostics use the `full_registry_and_current_states` entity scope
+- Existing v0.8 discovery and search tools retain their previous
+  `list_for_display` scope and behavior
+- Existing v0.8 public tool contracts remain unchanged
+
+### Safety
+
+- Diagnostics remain strictly read-only
+- No service execution or entity-state changes
+- No registry, automation, or script mutation
+- No reload or restart operations
+- No generic REST or WebSocket execution tool
+- Raw registry and config-entry payloads are never returned
+
+### Known limitations
+
+- Some diagnostic conditions may not exist in every Home Assistant
+  installation
+- Partial-source failure paths are primarily validated with synthetic tests
+- Home Assistant registry APIs may evolve between releases
+- Disabled, device-less, area-less, floor-less, and runtime-only conditions
+  are not automatically faults
+
 ## [0.8.0]
 
 ### Added

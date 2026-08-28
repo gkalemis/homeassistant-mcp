@@ -462,6 +462,29 @@ async def test_config_entries_command_is_fixed_and_read_only(
 
 
 @pytest.mark.asyncio
+async def test_full_entity_registry_command_is_fixed_and_read_only(
+    settings: Settings,
+) -> None:
+    client = HomeAssistantClient(settings)
+    entities = [
+        {
+            "entity_id": "sensor.example",
+            "disabled_by": None,
+        }
+    ]
+    websocket_command = AsyncMock(return_value=entities)
+    client.websocket_command = websocket_command
+
+    try:
+        assert await client.entity_registry() == entities
+        websocket_command.assert_awaited_once_with(
+            {"type": "config/entity_registry/list"}
+        )
+    finally:
+        await client.close()
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("method_name", "command", "response"),
     [
@@ -470,6 +493,7 @@ async def test_config_entries_command_is_fixed_and_read_only(
             "config/entity_registry/list_for_display",
             {"entities": []},
         ),
+        ("entity_registry", "config/entity_registry/list", []),
         ("device_registry", "config/device_registry/list", []),
         ("area_registry", "config/area_registry/list", []),
         ("floor_registry", "config/floor_registry/list", []),
@@ -503,6 +527,7 @@ async def test_discovery_client_commands_are_fixed_reads(
     [
         ("entity_registry_for_display", []),
         ("entity_registry_for_display", {}),
+        ("entity_registry", {}),
         ("device_registry", {}),
         ("area_registry", {}),
         ("floor_registry", {}),

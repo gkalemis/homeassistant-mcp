@@ -1,6 +1,6 @@
 [project]
 name = "codex-homeassistant"
-version = "0.8.0"
+version = "0.9.0"
 description = "Read-only Home Assistant MCP server for Codex"
 readme = "README.md"
 license = { file = "LICENSE" }

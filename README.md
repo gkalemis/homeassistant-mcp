@@ -6,7 +6,7 @@ installation.
 
 ## Current version
 
-0.8.0
+0.9.0
 
 ## Features
 
@@ -80,9 +80,23 @@ installation.
 - Exclude raw state attributes, registry identifiers and connections,
   configuration URLs, and credentials from discovery responses
 
+### Relationship-aware diagnostics
+
+- `diagnose_entity` reconciles current state, registry presence, device,
+  effective area and floor, sibling entities, and conservative findings.
+- `diagnose_device` summarizes related entities, domains, integrations,
+  aggregate health, and relationship findings.
+- `diagnose_area` summarizes direct devices, effective-area entities,
+  domains, floor relationships, and findings.
+
+Diagnostics are read-only and use the full entity registry internally.
+Their responses use `entity_scope = full_registry_and_current_states` but
+never return raw full-registry or config-entry payloads. Existing discovery
+and search tools retain their `list_for_display` scope and behavior.
+
 ## Safety
 
-Version 0.8.0 remains operationally read-only.
+Version 0.9.0 remains operationally read-only.
 
 It cannot:
 
@@ -167,6 +181,31 @@ Current-state-only entities are still included, while registry entities
 without a current state are reported with `availability = no_state`.
 Only the exact state `unavailable` is treated as unavailable; `unknown`
 remains available for discovery purposes.
+
+## Diagnostic model
+
+Diagnostic findings are deliberately conservative. All v0.9.0 findings use
+`warning` severity; `issue_counts.error` remains in the response schema for
+stability and possible future use. An unavailable entity is an observed
+condition, not a diagnosis of its root cause, and `unknown` is not treated as
+unavailable.
+
+Disabled entities, runtime-only entities, and missing optional device, area,
+or floor assignments are not automatically issues. A missing referenced
+object is reported only when the corresponding registry source completed
+successfully. Partial results report `diagnostic_complete` and normalized
+`incomplete_sources` without exposing raw exceptions.
+
+Device responses report `aggregate_health` as:
+
+- `healthy`: all observable enabled entities are available.
+- `partial`: available entities coexist with unavailable or `no_state`
+  entities.
+- `unavailable`: none are available and at least one is unavailable.
+- `no_state`: enabled registry entities exist but none has runtime state.
+- `indeterminate`: required state or registry information is incomplete.
+- `empty`: the device has no observable enabled entities; this is not a
+  failure.
 
 ## Example
 
@@ -344,6 +383,7 @@ Codex can inspect:
 - config-entry/integration relationships
 - semantic entity and device search
 - compact bounded topology summaries
+- relationship-aware entity, device, and area diagnostics
 
 Example queries:
 
@@ -397,15 +437,23 @@ The WebSocket client provides authenticated read-only access to:
 - floor registry
 - connectivity checks
 
+Diagnostics additionally use the fixed read-only command
+`config/entity_registry/list`. It remains internal and is not exposed as a
+generic WebSocket MCP tool.
+
 ## Known limitation
 
-Topology discovery currently uses Home Assistant's
+Existing topology discovery and search tools use Home Assistant's
 `config/entity_registry/list_for_display` representation.
 
 This is display-oriented and may omit disabled registry entities.
 Therefore area and floor topology results currently describe the
 enabled/display entity set rather than necessarily every registry
 entry.
+
+Relationship-aware diagnostics use the full entity registry internally and
+are not subject to this display-registry scope limitation. Raw full-registry
+content is never returned.
 
 ## Development policy
 

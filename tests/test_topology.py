@@ -425,6 +425,9 @@ def test_registered_tool_allowlist_has_no_generic_or_write_tool() -> None:
         "search_entities",
         "search_devices",
         "summarize_home_topology",
+        "diagnose_entity",
+        "diagnose_device",
+        "diagnose_area",
     }
     assert all(
         token not in name

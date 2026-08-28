@@ -543,6 +543,24 @@ class HomeAssistantClient:
 
         return result
 
+    async def entity_registry(
+        self,
+    ) -> list[dict[str, Any]]:
+        """Return the full entity registry through one fixed read command."""
+
+        result = await self.websocket_command(
+            {
+                "type": "config/entity_registry/list",
+            }
+        )
+
+        if not isinstance(result, list):
+            raise HomeAssistantAPIError(
+                "Unexpected Home Assistant full entity registry response"
+            )
+
+        return result
+
     async def device_registry(
         self,
     ) -> list[dict[str, Any]]:
