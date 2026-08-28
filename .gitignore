@@ -1,5 +1,17 @@
 .venv/
 
+# Local environment and credential files
+.env
+.env.*
+**/.env
+**/.env.*
+
+# Committable environment examples
+!.env.example
+!.env.*.example
+!**/.env.example
+!**/.env.*.example
+
 config/.env
 
 __pycache__/

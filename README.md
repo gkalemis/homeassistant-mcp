@@ -173,14 +173,14 @@ remains available for discovery purposes.
 A floor may contain multiple areas:
 
 ```text
-Basement floor
+Example floor
   |
-  +-- Basement area
+  +-- Area A
   |
-  +-- Room 1 area
+  +-- Area B
 ```
 
-Entities from both areas belong to the Basement floor, while the
+Entities from both areas belong to the example floor, while the
 areas remain distinct.
 
 ## Reliability features
@@ -231,7 +231,41 @@ HA_ENV_FILE=/path/to/file.env
 
 Environment variables take precedence over dotenv values.
 
-## Installation
+## Home Assistant access token
+
+1. Sign in to Home Assistant with the account the MCP server will use.
+2. Open that user's profile and security settings.
+3. Create a long-lived access token.
+4. Copy the token immediately; Home Assistant displays it only once.
+5. Store it as `HA_TOKEN` in `config/.env` with the Home Assistant URL:
+
+```text
+HA_URL=http://home-assistant:8123
+HA_TOKEN=YOUR_LONG_LIVED_ACCESS_TOKEN
+```
+
+### Token security
+
+- A long-lived token inherits the permissions of its Home Assistant user.
+- Home Assistant tokens are not narrowly scoped to individual API endpoints.
+- Prefer a dedicated non-owner, non-administrator account if every required
+  read operation works with that account.
+- Restrict the credential file to its owner:
+
+  ```bash
+  chmod 600 config/.env
+  ```
+
+- Never commit the token or paste it into issues, logs, screenshots, or
+  prompts.
+- Revoke and replace the token immediately if it is exposed.
+
+## Clean-clone installation
+
+```bash
+git clone git@github.com:gkalemis/homeassistant-mcp.git
+cd homeassistant-mcp
+```
 
 Create a virtual environment:
 
@@ -243,7 +277,13 @@ source .venv/bin/activate
 Install development dependencies:
 
 ```bash
-pip install -e ".[dev]"
+python -m pip install -e ".[dev]"
+```
+
+For a runtime-only installation from the cloned source:
+
+```bash
+python -m pip install .
 ```
 
 ## Testing
@@ -260,13 +300,28 @@ Run the test suite:
 pytest -v
 ```
 
+## Compatibility
+
+- CI tests Python 3.11 through 3.14.
+- The client targets modern Home Assistant REST and WebSocket APIs.
+- Floor discovery requires a Home Assistant release with floor-registry
+  support.
+- Registry WebSocket APIs may evolve between Home Assistant releases.
+- CI uses mocked Home Assistant responses and cannot guarantee compatibility
+  with every Home Assistant release or installation.
+- `config/entity_registry/list_for_display` may omit disabled registry
+  entities.
+- The exposed MCP surface remains read-only: it provides no service calls,
+  state changes, registry writes, reloads, restarts, or generic WebSocket
+  command tool.
+
 ## Codex MCP configuration
 
 Example:
 
 ```toml
 [mcp_servers.homeassistant]
-command = "/path/to/codex-homeassistant/.venv/bin/ha-mcp"
+command = "/path/to/homeassistant-mcp/.venv/bin/ha-mcp"
 enabled = true
 ```
 
@@ -293,11 +348,11 @@ Codex can inspect:
 Example queries:
 
 ```text
-Find every entity in the Basement area.
+Find every entity in an area.
 
-Search for unavailable cameras on the 2nd floor.
+Search for unavailable camera entities on a floor.
 
-Find TP-Link devices in Garage.
+Find devices from an integration in an area.
 
 Give me a compact summary of the home's topology.
 ```
@@ -308,7 +363,7 @@ and `summarize_home_topology`. Every returned collection is limited to
 `returned_*` metadata. Filters are combined with AND semantics.
 
 ```text
-Find every entity on the Basement floor,
+Find every entity on a floor,
 including entities in all areas assigned to that floor.
 ```
 

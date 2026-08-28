@@ -2,7 +2,24 @@
 name = "codex-homeassistant"
 version = "0.8.0"
 description = "Read-only Home Assistant MCP server for Codex"
+readme = "README.md"
+license = { file = "LICENSE" }
+authors = [
+    { name = "George Kalemis" },
+]
 requires-python = ">=3.11"
+
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Operating System :: OS Independent",
+    "Topic :: Home Automation",
+]
 
 dependencies = [
     "mcp[cli]>=2.0,<3.0",
