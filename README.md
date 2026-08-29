@@ -6,7 +6,7 @@ installation.
 
 ## Current version
 
-0.9.0
+0.10.0
 
 ## Features
 
@@ -94,9 +94,37 @@ Their responses use `entity_scope = full_registry_and_current_states` but
 never return raw full-registry or config-entry payloads. Existing discovery
 and search tools retain their `list_for_display` scope and behavior.
 
+### Home health overview
+
+`summarize_home_health` returns a compact relationship-aware overview of
+modeled Home Assistant health. Its conceptual signature is:
+
+```python
+summarize_home_health(
+    area: str | None = None,
+    floor: str | None = None,
+    domain: str | None = None,
+    limit: int = 50,
+)
+```
+
+The default scope is the full installation. Area, floor, and domain filters
+are optional and combine with AND semantics. Areas and floors accept an exact
+ID or a case-insensitive exact name. Entity membership uses the effective
+area, so an explicit entity-area assignment overrides the device area and
+determines the entity's floor. Device health is calculated from entities in
+the requested scope.
+
+Health findings and affected area, floor, and domain summaries are sorted
+deterministically before slicing. Bounded collections include exact
+`total_*` and `returned_*` metadata. When every scoped observable entity for
+a device is unavailable or has no state, one device-level finding can replace
+redundant child findings while exact underlying counts remain available.
+Partial devices retain their problematic child findings.
+
 ## Safety
 
-Version 0.9.0 remains operationally read-only.
+Version 0.10.0 remains operationally read-only.
 
 It cannot:
 
@@ -184,7 +212,7 @@ remains available for discovery purposes.
 
 ## Diagnostic model
 
-Diagnostic findings are deliberately conservative. All v0.9.0 findings use
+Diagnostic findings are deliberately conservative. All current findings use
 `warning` severity; `issue_counts.error` remains in the response schema for
 stability and possible future use. An unavailable entity is an observed
 condition, not a diagnosis of its root cause, and `unknown` is not treated as
@@ -206,6 +234,41 @@ Device responses report `aggregate_health` as:
 - `indeterminate`: required state or registry information is incomplete.
 - `empty`: the device has no observable enabled entities; this is not a
   failure.
+
+### Health status and findings
+
+The home health overview reports one of three statuses:
+
+- `healthy`: no modeled problem was observed in the requested scope. This
+  does not guarantee that every integration, physical device, or external
+  service is functioning.
+- `attention`: one or more modeled operational or structural findings exist.
+- `indeterminate`: required health data is incomplete.
+
+`diagnostic_complete` is separate from `health_status`. A false value means
+at least one diagnostic source was unavailable, but the remaining data may
+still determine operational health. For example, an unavailable config-entry
+source suppresses config-entry-dependent structural findings without by
+itself forcing `health_status = indeterminate`.
+
+Operational finding codes are:
+
+- `entity_unavailable`
+- `entity_no_state`
+- `device_scope_unavailable`
+- `device_scope_no_state`
+
+Structural finding codes are:
+
+- `missing_referenced_device`
+- `missing_referenced_area`
+- `missing_referenced_floor`
+- `unresolved_config_entry_reference`
+
+All current findings are warnings and report observed conditions, not root
+causes. An `unknown` entity is not unavailable. Disabled and runtime-only
+entities, empty or disabled-only devices, and missing optional assignments
+are not automatically health problems.
 
 ## Example
 
@@ -384,6 +447,7 @@ Codex can inspect:
 - semantic entity and device search
 - compact bounded topology summaries
 - relationship-aware entity, device, and area diagnostics
+- relationship-aware bounded home health overview
 
 Example queries:
 
@@ -397,10 +461,45 @@ Find devices from an integration in an area.
 Give me a compact summary of the home's topology.
 ```
 
-The high-level discovery tools are `search_entities`, `search_devices`,
-and `summarize_home_topology`. Every returned collection is limited to
+The high-level discovery and health tools are `search_entities`,
+`search_devices`, `summarize_home_topology`, and `summarize_home_health`.
+Every returned collection is limited to
 1..500 items, is sorted before slicing, and includes `total_*` and
 `returned_*` metadata. Filters are combined with AND semantics.
+
+## MCP tools (26)
+
+The complete exposed MCP surface is:
+
+- `home_assistant_status`
+- `home_assistant_websocket_status`
+- `get_config`
+- `check_configuration`
+- `list_services`
+- `get_states`
+- `get_entity`
+- `list_entities`
+- `list_automations`
+- `list_scripts`
+- `get_history`
+- `get_logbook`
+- `diagnose_automation`
+- `get_entity_registry`
+- `get_device_registry`
+- `get_area_registry`
+- `get_floor_registry`
+- `find_entities_by_area`
+- `find_entities_by_floor`
+- `search_entities`
+- `search_devices`
+- `summarize_home_topology`
+- `diagnose_entity`
+- `diagnose_device`
+- `diagnose_area`
+- `summarize_home_health`
+
+These are fixed read-only operations. The MCP surface provides no generic
+REST or WebSocket execution tool and no service or mutation capability.
 
 ```text
 Find every entity on a floor,

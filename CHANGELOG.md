@@ -2,6 +2,38 @@
 
 All notable changes to this project will be documented here.
 
+## [0.10.0]
+
+### Added
+
+- `summarize_home_health` for a compact relationship-aware health overview
+- Global scope with optional AND-combined area, floor, and domain filters
+- Scoped device-health aggregation using effective entity-area and floor
+  relationships
+- Deterministic finding deduplication and device-level suppression of
+  redundant child findings
+- Bounded affected area, floor, and domain summaries with exact total and
+  returned counts
+- Conservative `healthy`, `attention`, and `indeterminate` health-status
+  semantics
+- Partial-source handling that separates diagnostic completeness from
+  materially indeterminate health
+- Privacy-conscious projections that exclude raw state, registry, and
+  config-entry payloads
+
+### Changed
+
+- No changes to existing v0.8 or v0.9 public tool contracts
+- No new Home Assistant REST or WebSocket command is required
+
+### Safety
+
+- The MCP surface remains strictly read-only
+- No service execution, state or registry mutation, automation editing,
+  reload, or restart capability
+- No generic REST or WebSocket execution tool
+- Findings describe observed conditions without claiming root causes
+
 ## [0.9.0]
 
 ### Added

@@ -5,6 +5,7 @@ from mcp.server import MCPServer
 from .client import HomeAssistantClient
 from .diagnostics import DiagnosticContext
 from .exceptions import HomeAssistantValidationError
+from .health import summarize_home_health as build_home_health
 from .topology import ENTITY_SCOPE, TopologySnapshot
 from .validation import (
     validate_domain,
@@ -569,3 +570,34 @@ def register_tools(
         limit = validate_limit(limit)
         diagnostics = await DiagnosticContext.from_client(client)
         return diagnostics.diagnose_area(query, limit)
+
+    @mcp.tool()
+    async def summarize_home_health(
+        area: str | None = None,
+        floor: str | None = None,
+        domain: str | None = None,
+        limit: int = 50,
+    ) -> dict[str, Any]:
+        """Return a compact relationship-aware Home Assistant health summary."""
+
+        if area is not None and not area.strip():
+            raise HomeAssistantValidationError(
+                "Area filter cannot be empty"
+            )
+        if floor is not None and not floor.strip():
+            raise HomeAssistantValidationError(
+                "Floor filter cannot be empty"
+            )
+        area = _optional_filter(area)
+        floor = _optional_filter(floor)
+        if domain is not None:
+            domain = validate_domain(domain)
+        limit = validate_limit(limit)
+        diagnostics = await DiagnosticContext.from_client(client)
+        return build_home_health(
+            diagnostics,
+            area=area,
+            floor=floor,
+            domain=domain,
+            limit=limit,
+        )
