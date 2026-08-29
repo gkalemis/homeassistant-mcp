@@ -65,6 +65,81 @@ async def test_global_health_is_attention_with_exact_underlying_counts() -> None
 
 
 @pytest.mark.asyncio
+async def test_affected_groups_use_canonical_disabled_no_state_semantics() -> None:
+    class GroupClassificationClient(DiagnosticClient):
+        async def entity_registry(self):
+            registry = await super().entity_registry()
+            return [
+                {
+                    **item,
+                    **(
+                        {"area_id": "area_target"}
+                        if item["entity_id"]
+                        in {"sensor.no_state", "sensor.disabled"}
+                        else {}
+                    ),
+                }
+                for item in registry
+            ]
+
+    context = await DiagnosticContext.from_client(GroupClassificationClient())
+    result = summarize_home_health(
+        context,
+        area=None,
+        floor=None,
+        domain=None,
+        limit=500,
+    )
+    entities = {
+        item["entity_id"]: item for item in context.topology.entities
+    }
+    disabled = entities["sensor.disabled"]
+    no_state = entities["sensor.no_state"]
+    runtime_only = entities["sensor.runtime_only"]
+    unknown = entities["sensor.unknown"]
+
+    assert context._health_observation(disabled) == "disabled"
+    assert context._health_observation(no_state) == "no_state"
+    assert context._health_observation(runtime_only) == "available"
+    assert context._health_observation(unknown) == "available"
+    assert context._entity_issues(disabled) == []
+    assert [item.code for item in context._entity_issues(no_state)] == [
+        "entity_no_state"
+    ]
+    assert context._entity_issues(runtime_only) == []
+    assert context._entity_issues(unknown) == []
+
+    assert result["summary"]["entity_counts"] == {
+        "total": 13,
+        "enabled": 12,
+        "disabled": 1,
+        "runtime_only": 1,
+        "indeterminate_registry": 0,
+        "available": 9,
+        "unavailable": 2,
+        "no_state": 1,
+        "indeterminate": 0,
+    }
+    area = next(item for item in result["areas"] if item["area_id"] == "area_target")
+    floor = next(item for item in result["floors"] if item["floor_id"] == "floor_1")
+    domain = next(item for item in result["domains"] if item["domain"] == "sensor")
+    assert area["entities"] == 7
+    assert area["unavailable_entities"] == 1
+    assert area["no_state_entities"] == 1
+    assert floor["entities"] == 7
+    assert floor["unavailable_entities"] == 1
+    assert floor["no_state_entities"] == 1
+    assert domain["entities"] == 11
+    assert domain["unavailable_entities"] == 1
+    assert domain["no_state_entities"] == 1
+
+    assert result["summary"]["suppressed_entity_findings"] == 2
+    assert "device_scope_no_state" in {
+        item["code"] for item in result["findings"]
+    }
+
+
+@pytest.mark.asyncio
 async def test_healthy_and_empty_scoped_devices_do_not_create_findings() -> None:
     healthy = await health(domain="binary_sensor")
     empty_area = await health(area="area_empty")

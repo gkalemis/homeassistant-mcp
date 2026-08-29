@@ -2,6 +2,24 @@
 
 All notable changes to this project will be documented here.
 
+## [0.10.1]
+
+### Fixed
+
+- Affected area, floor, and domain health observations now use the same
+  canonical entity-health classification as the main health summary
+- Disabled registry entities without runtime state are consistently
+  classified as disabled rather than `no_state`
+- Enabled registry entities without runtime state remain `no_state`;
+  runtime-only and `unknown`-state semantics are unchanged
+- Device-health aggregation and finding-suppression behavior are unchanged
+- The public response shape is unchanged
+
+### Safety
+
+- No MCP tools or Home Assistant API commands were added
+- The MCP surface remains strictly read-only
+
 ## [0.10.0]
 
 ### Added

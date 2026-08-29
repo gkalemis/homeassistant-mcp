@@ -234,6 +234,12 @@ class DiagnosticContext:
             return "indeterminate"
         return entity["availability"]
 
+    def _health_observation(self, entity: dict[str, Any]) -> str:
+        """Return canonical entity health after registry eligibility."""
+        if self._registry_status(entity["entity_id"]) == "disabled":
+            return "disabled"
+        return self._availability(entity)
+
     def _entity_projection(self, entity: dict[str, Any]) -> dict[str, Any]:
         return {
             "entity_id": entity["entity_id"],
@@ -275,31 +281,21 @@ class DiagnosticContext:
             "floor_name": area["floor_name"],
         }
 
-    def _eligible_entities(
-        self, entities: tuple[dict[str, Any], ...] | list[dict[str, Any]]
-    ) -> list[dict[str, Any]]:
-        return [
-            entity
-            for entity in entities
-            if self._registry_status(entity["entity_id"]) != "disabled"
-        ]
-
     def _entity_counts(
         self, entities: tuple[dict[str, Any], ...] | list[dict[str, Any]]
     ) -> dict[str, int]:
-        eligible = self._eligible_entities(entities)
         statuses = [self._registry_status(item["entity_id"]) for item in entities]
-        availability = [self._availability(item) for item in eligible]
+        observations = [self._health_observation(item) for item in entities]
         return {
             "total": len(entities),
             "enabled": statuses.count("enabled") + statuses.count("absent"),
             "disabled": statuses.count("disabled"),
             "runtime_only": statuses.count("absent"),
             "indeterminate_registry": statuses.count("indeterminate"),
-            "available": availability.count("available"),
-            "unavailable": availability.count("unavailable"),
-            "no_state": availability.count("no_state"),
-            "indeterminate": availability.count("indeterminate"),
+            "available": observations.count("available"),
+            "unavailable": observations.count("unavailable"),
+            "no_state": observations.count("no_state"),
+            "indeterminate": observations.count("indeterminate"),
         }
 
     def _device_health(
@@ -310,13 +306,13 @@ class DiagnosticContext:
             and self.source_complete["entity_registry"]
         ):
             return "indeterminate"
-        eligible = self._eligible_entities(entities)
-        if not eligible:
+        observations = [self._health_observation(item) for item in entities]
+        observations = [item for item in observations if item != "disabled"]
+        if not observations:
             return "empty"
-        availability = [self._availability(item) for item in eligible]
-        available = availability.count("available")
-        unavailable = availability.count("unavailable")
-        no_state = availability.count("no_state")
+        available = observations.count("available")
+        unavailable = observations.count("unavailable")
+        no_state = observations.count("no_state")
         if available and not unavailable and not no_state:
             return "healthy"
         if available:
@@ -377,8 +373,8 @@ class DiagnosticContext:
         entity_id = entity["entity_id"]
         issues: list[DiagnosticIssue] = []
         registry_status = self._registry_status(entity_id)
-        availability = self._availability(entity)
-        if registry_status != "disabled" and availability == "unavailable":
+        observation = self._health_observation(entity)
+        if observation == "unavailable":
             issues.append(
                 DiagnosticIssue(
                     "entity_unavailable",
@@ -388,7 +384,7 @@ class DiagnosticContext:
                     entity_id,
                 )
             )
-        if registry_status == "enabled" and availability == "no_state":
+        if registry_status == "enabled" and observation == "no_state":
             issues.append(
                 DiagnosticIssue(
                     "entity_no_state",

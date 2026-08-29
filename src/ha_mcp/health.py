@@ -172,7 +172,11 @@ def _device_finding(
 
 
 def _group_counts(
-    entities: list[dict[str, Any]], key: str, name_key: str, label: str
+    context: DiagnosticContext,
+    entities: list[dict[str, Any]],
+    key: str,
+    name_key: str,
+    label: str,
 ) -> list[dict[str, Any]]:
     grouped: dict[tuple[str, str | None], list[dict[str, Any]]] = {}
     for entity in entities:
@@ -186,10 +190,12 @@ def _group_counts(
             "name": name,
             "entities": len(members),
             "unavailable_entities": sum(
-                item["availability"] == "unavailable" for item in members
+                context._health_observation(item) == "unavailable"
+                for item in members
             ),
             "no_state_entities": sum(
-                item["availability"] == "no_state" for item in members
+                context._health_observation(item) == "no_state"
+                for item in members
             ),
         }
         if label == "area":
@@ -206,7 +212,9 @@ def _group_counts(
     )
 
 
-def _domain_counts(entities: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def _domain_counts(
+    context: DiagnosticContext, entities: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
     grouped: dict[str, list[dict[str, Any]]] = {}
     for entity in entities:
         grouped.setdefault(entity["domain"], []).append(entity)
@@ -215,10 +223,12 @@ def _domain_counts(entities: list[dict[str, Any]]) -> list[dict[str, Any]]:
             "domain": domain,
             "entities": len(members),
             "unavailable_entities": sum(
-                item["availability"] == "unavailable" for item in members
+                context._health_observation(item) == "unavailable"
+                for item in members
             ),
             "no_state_entities": sum(
-                item["availability"] == "no_state" for item in members
+                context._health_observation(item) == "no_state"
+                for item in members
             ),
         }
         for domain, members in sorted(grouped.items())
@@ -360,8 +370,7 @@ def summarize_home_health(
                     retained.append(issue)
             issues = retained
             affected = sum(
-                context._availability(item) in {"unavailable", "no_state"}
-                and context._registry_status(item["entity_id"]) != "disabled"
+                context._health_observation(item) in {"unavailable", "no_state"}
                 for item in scoped_entities_by_device[device["device_id"]]
             )
             findings.append(_device_finding(device, health, affected))
@@ -393,9 +402,13 @@ def summarize_home_health(
         else "healthy"
     )
 
-    areas = _group_counts(entities, "area_id", "area_name", "area")
-    floors = _group_counts(entities, "floor_id", "floor_name", "floor")
-    domains = _domain_counts(entities)
+    areas = _group_counts(
+        context, entities, "area_id", "area_name", "area"
+    )
+    floors = _group_counts(
+        context, entities, "floor_id", "floor_name", "floor"
+    )
+    domains = _domain_counts(context, entities)
     return {
         "entity_scope": DIAGNOSTIC_ENTITY_SCOPE,
         "diagnostic_complete": not incomplete,

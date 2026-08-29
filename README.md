@@ -6,7 +6,7 @@ installation.
 
 ## Current version
 
-0.10.0
+0.10.1
 
 ## Features
 
@@ -124,7 +124,7 @@ Partial devices retain their problematic child findings.
 
 ## Safety
 
-Version 0.10.0 remains operationally read-only.
+Version 0.10.1 remains operationally read-only.
 
 It cannot:
 
@@ -266,9 +266,11 @@ Structural finding codes are:
 - `unresolved_config_entry_reference`
 
 All current findings are warnings and report observed conditions, not root
-causes. An `unknown` entity is not unavailable. Disabled and runtime-only
-entities, empty or disabled-only devices, and missing optional assignments
-are not automatically health problems.
+causes. An `unknown` entity is not unavailable. An enabled registry entity
+without runtime state is `no_state`; a disabled registry entity is not a
+`no_state` operational problem. Runtime-only entities, empty or disabled-only
+devices, and missing optional assignments are not automatically health
+problems.
 
 ## Example
 
